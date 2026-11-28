@@ -67,8 +67,8 @@ function SettingsFields({ s, set }: { s: Settings; set: (s: Settings) => void })
 async function downloadTemplate() {
   const H = { fontWeight: "bold" as const, backgroundColor: "#333333", color: "#FFFFFF", align: "center" as const };
   const blank = Array.from({ length: 1000 }, () => [{ value: "", type: String, format: "@" }, { value: "", type: String, format: "@" }]);
-  await writeExcelFile([[{ value: "الاسم", ...H }, { value: "رقم الجوال", ...H }], ...blank],
-    { columns: [{ width: 26 }, { width: 18 }], rightToLeft: true, stickyRowsCount: 1, sheet: "الأرقام" }).toFile("قالب-حملة-واتساب.xlsx");
+  await writeExcelFile([[{ value: "الاسم (مثال: محمد) — اختياري", ...H }, { value: "رقم الجوال ← اكتب الأرقام تحت (مثال: 05xxxxxxxx)", ...H }], ...blank],
+    { columns: [{ width: 30 }, { width: 44 }], rightToLeft: true, stickyRowsCount: 1, sheet: "الأرقام" }).toFile("قالب-حملة-واتساب.xlsx");
 }
 
 const hm = (ts: number) => new Date(ts).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" });
