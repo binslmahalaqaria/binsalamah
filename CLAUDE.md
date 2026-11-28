@@ -419,6 +419,8 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+
+- **2026-11-28** — **WhatsApp campaigns: Excel template.** Client: «حط لي قالب اصير احط في الارقام ويضبط مع النظام». «⬇ تحميل قالب الإكسيل» under the Excel box on `/admin/wa-campaigns` downloads «قالب-حملة-واتساب.xlsx». It has two columns, «الاسم» (optional, fills «{الاسم}») and «رقم الجوال», with 1000 empty rows formatted as text so a leading 0 stays. The page already detects both columns automatically.
 - **2026-11-28** — **WhatsApp campaigns: the real cause is WhatsApp's error 463; refusals now show as «فشل».**
   - A delivery debug log was added (`/api/debug/log`, managers only, in memory). It keeps the library's warnings and its delivery lines, plus raw `CB:receipt` and `CB:ack`.
   - It showed WhatsApp's server answering each campaign message from «رقم الشركة 2» with `ack error 463`, so the message was refused and never sent on.
