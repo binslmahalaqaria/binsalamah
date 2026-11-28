@@ -36,7 +36,9 @@ const STATUS: Record<Campaign["status"], [string, "ok" | "warm" | "muted" | "hot
 };
 const R_STATUS: Record<Recipient["status"], string> = { pending: "بالانتظار", sent: "أُرسلت", failed: "فشل", invalid: "ليس على واتساب" };
 /** WhatsApp's own receipt: 2 reached WhatsApp, 3 on the client's phone, 4+ read. Older campaigns have none. */
-const rLabel = (r: Recipient) => r.status === "failed" && r.error ? "فشل — " + r.error : r.status !== "sent" ? R_STATUS[r.status]
+/** WhatsApp refuses (463) a first message from a linked number to someone who never wrote to it. */
+const NO_CHAT = (r: Recipient) => r.status === "failed" && /463/.test(r.error || "");
+const rLabel = (r: Recipient) => NO_CHAT(r) ? "ما وصلت — العميل ما راسل هذا الرقم قبل" : r.status === "failed" && r.error ? "فشل — " + r.error : r.status !== "sent" ? R_STATUS[r.status]
   : r.ack == null ? "أُرسلت (بدون إشعار وصول)" : r.ack >= 4 ? "✓✓ قُرئت" : r.ack >= 3 ? "✓✓ وصلت" : "✓ طلعت — ما وصلت لجواله بعد";
 /** Number boxes are typed freely and only read (and clamped) when used. */
 const n = (v: string, lo: number, hi: number, def: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v.trim() ? Math.min(hi, Math.max(lo, x)) : def; };
@@ -62,6 +64,20 @@ function SettingsFields({ s, set }: { s: Settings; set: (s: Settings) => void })
       {box("gapMax", "أكثر وقت بين رسالة والثانية (ثانية)", "الوقت يتغيّر عشوائياً بين الرقمين")}
     </>
   );
+}
+
+/** The numbers that did not get the message, with a ready WhatsApp link each, to send by hand from the phone. */
+async function exportFailed(c: Campaign) {
+  const rows = c.recipients.filter((r) => r.status === "failed");
+  const H = { fontWeight: "bold" as const, backgroundColor: "#333333", color: "#FFFFFF" };
+  await writeExcelFile([
+    [{ value: "الاسم", ...H }, { value: "رقم الجوال", ...H }, { value: "السبب", ...H }, { value: "رابط واتساب (اضغطه من الجوال)", ...H }],
+    ...rows.map((r) => [
+      { value: r.name || "", type: String }, { value: localPhone(r.phone), type: String }, { value: rLabel(r), type: String },
+      { value: "https://wa.me/" + r.phone + "?text=" + encodeURIComponent(c.text.split("{الاسم}").join(r.name || "").trim()), type: String },
+    ]),
+  ], { columns: [{ width: 20 }, { width: 14 }, { width: 36 }, { width: 60 }], rightToLeft: true, stickyRowsCount: 1, sheet: "ما وصلت" })
+    .toFile("ما-وصلت-" + c.name + ".xlsx");
 }
 
 /** The campaign Excel template: «الاسم» and «رقم الجوال», 1000 empty rows formatted as text so a leading 0 stays. */
@@ -235,6 +251,7 @@ export default function WaCampaignsPage() {
               <option key={s.id} value={s.id}>{s.label}{s.me?.id ? " · " + localPhone(s.me.id.split(/[:@]/)[0]) : ""} — {WA_STATUS_AR[s.status] || s.status}</option>
             ))}
           </select>
+          <span className="crm-hint">⚠️ واتساب يوصّل رسائل الحملة بس للعملاء اللي راسلوا هذا الرقم قبل. الباقي يطلع «ما وصلت» وتقدر تنزّلهم مع روابط ترسل لهم منها من جوالك.</span>
         </label>
 
         <label className="grid gap-1 text-[13px] sm:col-span-2">ملف الإكسيل (الأرقام)
@@ -332,7 +349,8 @@ export default function WaCampaignsPage() {
                   {c.delivered != null && <span className="text-[var(--crm-ok)]">وصلت: <b>{c.delivered}</b>{c.read ? ` · قُرئت ${c.read}` : ""}</span>}
                   {c.delivered != null && c.sent - c.delivered > 0 && <span className="text-[var(--crm-warn)]">ما وصلت بعد: {c.sent - c.delivered}</span>}
                   {c.invalid > 0 && <span className="text-[var(--crm-ink-3)]">ليست على واتساب: {c.invalid}</span>}
-                  {c.failed > 0 && <span className="text-[var(--crm-danger)]">فشل: {c.failed}</span>}
+                  {c.failed > 0 && <span className="text-[var(--crm-danger)]">ما وصلت: {c.failed}</span>}
+                  {c.failed > 0 && <button type="button" className="crm-btn ghost sm" onClick={() => exportFailed(c).catch(() => toast("تعذّر التصدير"))}>⬇ أرقام ما وصلت (مع روابط واتساب)</button>}
                   {c.status === "running" && c.note === "waiting" && <span className="text-[var(--crm-warn)]">الرقم غير متصل — ينتظر رجوعه</span>}
                   {c.status === "running" && c.note !== "waiting" && c.pending > 0 && c.nextAt > now + 60_000 && <span className="text-[var(--crm-ink-3)]">استراحة — الدفعة الجاية {hm(c.nextAt)}</span>}
                   <button type="button" className="crm-btn ghost sm" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? "إخفاء الأرقام" : "عرض الأرقام"}</button>
@@ -345,7 +363,7 @@ export default function WaCampaignsPage() {
                         {c.recipients.map((r) => (
                           <tr key={r.phone}>
                             <td className="num" dir="ltr">{localPhone(r.phone)}</td><td>{r.name || "—"}</td>
-                            <td className={r.status === "failed" ? "text-[var(--crm-danger)]" : r.status === "sent" && (r.ack ?? 0) >= 3 ? "text-[var(--crm-ok)]" : r.status === "sent" ? "text-[var(--crm-warn)]" : ""} title={r.error || undefined}>{rLabel(r)}</td>
+                            <td className={r.status === "failed" && NO_CHAT(r) ? "text-[var(--crm-warn)]" : r.status === "failed" ? "text-[var(--crm-danger)]" : r.status === "sent" && (r.ack ?? 0) >= 3 ? "text-[var(--crm-ok)]" : r.status === "sent" ? "text-[var(--crm-warn)]" : ""} title={r.error || undefined}>{rLabel(r)}</td>
                             <td>{r.at ? hm(r.at) : "—"}</td>
                           </tr>
                         ))}

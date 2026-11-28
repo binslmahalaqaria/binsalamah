@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-28** — **WhatsApp campaigns: plain reason and a list of the numbers that didn't get it.** A 463 refusal reads «ما وصلت — العميل ما راسل هذا الرقم قبل». Each campaign with failures has «⬇ أرقام ما وصلت (مع روابط واتساب)», an Excel with the name, number, reason and a wa.me link with the message ready (`exportFailed`), so the client can send them by hand from the phone. A note under «الإرسال من رقم» explains the rule.
 
 - **2026-11-28** — **WhatsApp campaigns: paste numbers, or messages that contain them; why «فشل» appeared.** Client: «نحط خانة اكتب فيها الارقام وهو يسوي استخراجها من الرسايل».
   - New box «أو الصق الأرقام هنا» on `/admin/wa-campaigns`. `extractPhones` takes any text:
