@@ -36,9 +36,9 @@ const STATUS: Record<Campaign["status"], [string, "ok" | "warm" | "muted" | "hot
 };
 const R_STATUS: Record<Recipient["status"], string> = { pending: "بالانتظار", sent: "أُرسلت", failed: "فشل", invalid: "ليس على واتساب" };
 /** WhatsApp's own receipt: 2 reached WhatsApp, 3 on the client's phone, 4+ read. Older campaigns have none. */
-/** WhatsApp refuses (463) a first message from a linked number to someone who never wrote to it. */
+/** WhatsApp refused the message (463) — seen on a newly added number, not on the older company number (2026-11-28). */
 const NO_CHAT = (r: Recipient) => r.status === "failed" && /463/.test(r.error || "");
-const rLabel = (r: Recipient) => NO_CHAT(r) ? "ما وصلت — العميل ما راسل هذا الرقم قبل" : r.status === "failed" && r.error ? "فشل — " + r.error : r.status !== "sent" ? R_STATUS[r.status]
+const rLabel = (r: Recipient) => NO_CHAT(r) ? "ما وصلت — واتساب رفض الإرسال من هذا الرقم" : r.status === "failed" && r.error ? "فشل — " + r.error : r.status !== "sent" ? R_STATUS[r.status]
   : r.ack == null ? "أُرسلت (بدون إشعار وصول)" : r.ack >= 4 ? "✓✓ قُرئت" : r.ack >= 3 ? "✓✓ وصلت" : "✓ طلعت — ما وصلت لجواله بعد";
 /** Number boxes are typed freely and only read (and clamped) when used. */
 const n = (v: string, lo: number, hi: number, def: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v.trim() ? Math.min(hi, Math.max(lo, x)) : def; };
@@ -251,7 +251,7 @@ export default function WaCampaignsPage() {
               <option key={s.id} value={s.id}>{s.label}{s.me?.id ? " · " + localPhone(s.me.id.split(/[:@]/)[0]) : ""} — {WA_STATUS_AR[s.status] || s.status}</option>
             ))}
           </select>
-          <span className="crm-hint">⚠️ واتساب يوصّل رسائل الحملة بس للعملاء اللي راسلوا هذا الرقم قبل. الباقي يطلع «ما وصلت» وتقدر تنزّلهم مع روابط ترسل لهم منها من جوالك.</span>
+          <span className="crm-hint">⚠️ الرقم الجديد على واتساب ممكن يرفض واتساب الإرسال منه لعملاء جدد. جرّب أول برقم أو رقمين، والأرقام اللي ما توصل تقدر تنزّلها مع روابط ترسل منها من جوالك.</span>
         </label>
 
         <label className="grid gap-1 text-[13px] sm:col-span-2">ملف الإكسيل (الأرقام)
