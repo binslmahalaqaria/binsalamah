@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import readExcelFile from "read-excel-file/browser";
 import { readSheet } from "read-excel-file/browser";
+import writeExcelFile from "write-excel-file/browser";
 import { useCrm } from "@/lib/crm/store";
 import { localPhone, waApi, WA_STATUS_AR, type WaSource } from "@/lib/crm/wa";
 import { Empty, PageHeader, Pill } from "@/components/crm/ui";
@@ -60,6 +61,14 @@ function SettingsFields({ s, set }: { s: Settings; set: (s: Settings) => void })
       {box("gapMax", "أكثر وقت بين رسالة والثانية (ثانية)", "الوقت يتغيّر عشوائياً بين الرقمين")}
     </>
   );
+}
+
+/** The campaign Excel template: «الاسم» and «رقم الجوال», 1000 empty rows formatted as text so a leading 0 stays. */
+async function downloadTemplate() {
+  const H = { fontWeight: "bold" as const, backgroundColor: "#333333", color: "#FFFFFF", align: "center" as const };
+  const blank = Array.from({ length: 1000 }, () => [{ value: "", type: String, format: "@" }, { value: "", type: String, format: "@" }]);
+  await writeExcelFile([[{ value: "الاسم", ...H }, { value: "رقم الجوال", ...H }], ...blank],
+    { columns: [{ width: 26 }, { width: 18 }], rightToLeft: true, stickyRowsCount: 1, sheet: "الأرقام" }).toFile("قالب-حملة-واتساب.xlsx");
 }
 
 const hm = (ts: number) => new Date(ts).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" });
@@ -199,6 +208,10 @@ export default function WaCampaignsPage() {
 
         <label className="grid gap-1 text-[13px] sm:col-span-2">ملف الإكسيل (الأرقام)
           <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { onExcel(e.target.files?.[0]); e.target.value = ""; }} />
+          <span className="crm-hint">
+            <button type="button" className="crm-btn ghost sm" onClick={() => downloadTemplate().catch(() => toast("تعذّر تنزيل القالب"))}>⬇ تحميل قالب الإكسيل</button>
+            {" "}عمود «الاسم» (اختياري) وعمود «رقم الجوال» بأي صيغة: 05… أو 5… أو 966…
+          </span>
         </label>
         {rows.length > 0 && (
           <>
