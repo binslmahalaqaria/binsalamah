@@ -420,6 +420,17 @@ Update this table the moment a new secret, API key, or config value is introduce
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
 
+- **2026-11-28** — **WhatsApp campaigns: paste numbers, or messages that contain them; why «فشل» appeared.** Client: «نحط خانة اكتب فيها الارقام وهو يسوي استخراجها من الرسايل».
+  - New box «أو الصق الأرقام هنا» on `/admin/wa-campaigns`. `extractPhones` takes any text:
+    - Arabic and Persian digits are converted;
+    - digit groups with spaces, dashes, dots or brackets are joined left to right until they form a number, so «055 123 4567» or two numbers on one line both work;
+    - it keeps Saudi mobiles, and other countries only when written with + or 00, so prices and IDs are never taken.
+  - The page shows the count and the first five numbers. They are added to the Excel list without repeats; the Excel is now optional. `toIntl` also reads Arabic digits in Excel cells.
+  - Client thought «فشل» started with the timing settings. It did not. The failures were there before, shown as «أُرسلت», until the ack check was added the same day.
+  - The stored chats show what differs:
+    - Faisal's number (26/11) had chats where the test numbers had written to it, so WhatsApp had their trust token (`tctoken`);
+    - «رقم الشركة 2» had never received a message from them, so WhatsApp answered 463. Baileys attaches a tctoken only when it has one from that contact.
+
 - **2026-11-28** — **WhatsApp campaigns: Excel template.** Client: «حط لي قالب اصير احط في الارقام ويضبط مع النظام». «⬇ تحميل قالب الإكسيل» under the Excel box on `/admin/wa-campaigns` downloads «قالب-حملة-واتساب.xlsx». It has two columns, «الاسم» (optional, fills «{الاسم}») and «رقم الجوال», with 1000 empty rows formatted as text so a leading 0 stays. The page already detects both columns automatically.
 - **2026-11-28** — **WhatsApp campaigns: the real cause is WhatsApp's error 463; refusals now show as «فشل».**
   - A delivery debug log was added (`/api/debug/log`, managers only, in memory). It keeps the library's warnings and its delivery lines, plus raw `CB:receipt` and `CB:ack`.

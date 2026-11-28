@@ -23,8 +23,9 @@ interface Campaign {
 }
 
 /** Same rule as the server: Saudi mobiles in any common form, or 10–15 digits. */
+const enDigits = (s: string) => s.replace(/[٠-٩]/g, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x))).replace(/[۰-۹]/g, (x) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(x)));
 const toIntl = (raw: unknown) => {
-  let d = String(raw ?? "").replace(/\D/g, "");
+  let d = enDigits(String(raw ?? "")).replace(/\D/g, "");
   if (d.startsWith("00")) d = d.slice(2);
   if (d.length === 10 && d.startsWith("05")) d = "966" + d.slice(1);
   else if (d.length === 9 && d.startsWith("5")) d = "966" + d;
@@ -71,6 +72,32 @@ async function downloadTemplate() {
     { columns: [{ width: 30 }, { width: 44 }], rightToLeft: true, stickyRowsCount: 1, sheet: "الأرقام" }).toFile("قالب-حملة-واتساب.xlsx");
 }
 
+/**
+ * Numbers typed or pasted in any text (WhatsApp messages, notes, a list): every run of digits that may carry
+ * +, 00, spaces, dashes or brackets, read with the same rule as the Excel column.
+ */
+const extractPhones = (text: string) => {
+  const out: string[] = [];
+  for (const m of enDigits(text).match(/(?:\+|00)?\d[\d\s\-().]{6,40}\d/g) || []) {
+    // Digit groups («055 123 4567», or two numbers on one line) are joined left to right until they make a number.
+    const g = m.split(/[^\d]+/).filter(Boolean);
+    for (let i = 0; i < g.length; ) {
+      let found = 0;
+      for (let j = i, acc = ""; j < g.length && (acc + g[j]).length <= 15; j++) {
+        acc += g[j];
+        if (toIntl(acc) && (acc.length >= 9)) { found = j - i + 1; if (/^(05\d{8}|5\d{8}|9665\d{8}|009665\d{8})$/.test(acc)) break; }
+      }
+      if (found) {
+        // Saudi mobiles always; other countries only when written with + or 00 (so an ID or a price is never taken).
+        const p = toIntl(g.slice(i, i + found).join(""))!;
+        if (/^9665\d{8}$/.test(p) || (i === 0 && /^(\+|00)/.test(m))) out.push(p);
+        i += found;
+      } else i++;
+    }
+  }
+  return out;
+};
+
 const hm = (ts: number) => new Date(ts).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" });
 
 /** Shrinks a photo to at most 1600 px (JPEG) so it uploads fast and stays well under WhatsApp's limits. */
@@ -99,6 +126,7 @@ export default function WaCampaignsPage() {
   const [phoneCol, setPhoneCol] = useState(-1);
   const [nameCol, setNameCol] = useState(-1);
   const [text, setText] = useState("");
+  const [pasted, setPasted] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [sets, setSets] = useState<Settings>({ batch: "10", pause: "30", gapMin: "20", gapMax: "45" });
   const { batch, pauseMin: pause, gapMin, gapMax } = readSettings(sets);
@@ -127,18 +155,21 @@ export default function WaCampaignsPage() {
   const colName = (i: number) => (hasHeader && String(head[i] ?? "").trim()) || "عمود " + (i + 1);
   const body = hasHeader ? rows.slice(1) : rows;
 
+  const pastedPhones = useMemo(() => [...new Set(extractPhones(pasted))], [pasted]);
   const list = useMemo(() => {
-    if (phoneCol < 0) return [];
     const seen = new Set<string>(), out: { phone: string; name: string }[] = [];
-    for (const r of body) {
+    if (phoneCol >= 0) for (const r of body) {
       const p = toIntl(r[phoneCol]);
       if (!p || seen.has(p)) continue;
       seen.add(p);
       out.push({ phone: p, name: nameCol >= 0 ? String(r[nameCol] ?? "").trim() : "" });
     }
+    // Numbers pasted in the box join the Excel ones (no name, no repeats).
+    for (const p of pastedPhones) if (!seen.has(p)) { seen.add(p); out.push({ phone: p, name: "" }); }
     return out;
-  }, [body, phoneCol, nameCol]);
-  const badRows = phoneCol < 0 ? 0 : body.filter((r) => String(r[phoneCol] ?? "").trim()).length - list.length;
+  }, [body, phoneCol, nameCol, pastedPhones]);
+  const excelCount = list.length - pastedPhones.filter((p) => !body.some((r) => phoneCol >= 0 && toIntl(r[phoneCol]) === p)).length;
+  const badRows = phoneCol < 0 ? 0 : body.filter((r) => String(r[phoneCol] ?? "").trim()).length - excelCount;
 
   async function onExcel(f: File | undefined) {
     if (!f) return;
@@ -162,7 +193,7 @@ export default function WaCampaignsPage() {
 
   async function start() {
     if (!source) return toast("اختر الرقم اللي تنرسل منه");
-    if (!list.length) return toast("ارفع ملف الإكسيل واختر عمود الأرقام");
+    if (!list.length) return toast("ارفع ملف الإكسيل أو الصق الأرقام في الخانة");
     if (!text.trim() && !image) return toast("اكتب الرسالة أو أرفق صورة");
     if (src?.status !== "open") return toast("الرقم المختار غير متصل الحين — اربطه من قسم واتساب أولاً");
     if (!window.confirm(`إرسال الحملة إلى ${list.length} رقم من «${src?.label}»؟\n${batch} رسائل (${gapMin}–${gapMax} ثانية بينها) ثم استراحة ${pause} دقيقة — تقريباً ${hours.toFixed(1)} ساعة.`)) return;
@@ -170,7 +201,7 @@ export default function WaCampaignsPage() {
     try {
       await waApi("/api/campaigns", { name: name.trim() || "حملة " + new Date().toLocaleDateString("ar-SA-u-nu-latn"), source, text: text.trim(), dataUrl: image, list, batch, pauseMin: pause, gapMin, gapMax });
       toast("بدأت الحملة — تقدر تقفل الصفحة، الإرسال يكمل من الخادم");
-      setRows([]); setFileName(""); setPhoneCol(-1); setNameCol(-1); setText(""); setImage(null); setName("");
+      setRows([]); setFileName(""); setPhoneCol(-1); setNameCol(-1); setPasted(""); setText(""); setImage(null); setName("");
       load();
     } catch (e) { toast("تعذّر بدء الحملة" + (e instanceof Error && e.message ? " — " + e.message : "")); }
     finally { setBusy(false); }
@@ -232,6 +263,12 @@ export default function WaCampaignsPage() {
             </p>
           </>
         )}
+
+        <label className="grid gap-1 text-[13px] sm:col-span-2">أو الصق الأرقام هنا (رقم في كل سطر، أو الصق رسائل كاملة ويطلّع الأرقام منها)
+          <textarea rows={5} value={pasted} placeholder={"0501234567\n966559876543\nأو الصق محادثة: «رقمي 055 123 4567 تواصل معي»"} onChange={(e) => setPasted(e.target.value)} />
+          {pasted.trim() && <span className="crm-hint">استخرجت <b>{pastedPhones.length}</b> رقم{pastedPhones.length ? ": " + pastedPhones.slice(0, 5).map(localPhone).join("، ") + (pastedPhones.length > 5 ? "…" : "") : " — ما لقيت أرقام جوال"}</span>}
+        </label>
+        {list.length > 0 && <p className="m-0 text-[13px] sm:col-span-2">المجموع للإرسال: <b>{list.length}</b> رقم بدون تكرار</p>}
 
         <label className="grid gap-1 text-[13px] sm:col-span-2">صورة العرض (اختياري)
           <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setImage(await imageToDataUrl(f).catch(() => null)); }} />
