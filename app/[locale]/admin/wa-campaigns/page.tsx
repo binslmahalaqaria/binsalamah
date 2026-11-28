@@ -34,7 +34,7 @@ const STATUS: Record<Campaign["status"], [string, "ok" | "warm" | "muted" | "hot
 };
 const R_STATUS: Record<Recipient["status"], string> = { pending: "بالانتظار", sent: "أُرسلت", failed: "فشل", invalid: "ليس على واتساب" };
 /** WhatsApp's own receipt: 2 reached WhatsApp, 3 on the client's phone, 4+ read. Older campaigns have none. */
-const rLabel = (r: Recipient) => r.status !== "sent" ? R_STATUS[r.status]
+const rLabel = (r: Recipient) => r.status === "failed" && r.error ? "فشل — " + r.error : r.status !== "sent" ? R_STATUS[r.status]
   : r.ack == null ? "أُرسلت (بدون إشعار وصول)" : r.ack >= 4 ? "✓✓ قُرئت" : r.ack >= 3 ? "✓✓ وصلت" : "✓ طلعت — ما وصلت لجواله بعد";
 /** Number boxes are typed freely and only read (and clamped) when used. */
 const n = (v: string, lo: number, hi: number, def: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v.trim() ? Math.min(hi, Math.max(lo, x)) : def; };

@@ -419,6 +419,15 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-28** — **WhatsApp campaigns: the real cause is WhatsApp's error 463; refusals now show as «فشل».**
+  - A delivery debug log was added (`/api/debug/log`, managers only, in memory). It keeps the library's warnings and its delivery lines, plus raw `CB:receipt` and `CB:ack`.
+  - It showed WhatsApp's server answering each campaign message from «رقم الشركة 2» with `ack error 463`, so the message was refused and never sent on.
+  - 463 is WhatsApp's anti-spam rule for messages from a linked device (an unofficial client) to numbers that haven't written to us or aren't trusted contacts.
+  - The ack handler now marks such a recipient «فشل — رفضها واتساب (463)» (`campAck(id, 0, code)`), instead of «طلعت».
+  - The library can't get around this. Options for the client:
+    - send from the phone itself;
+    - ask clients to message first;
+    - use the official WhatsApp Business API, which allows template messages to anyone.
 
 - **2026-11-28** — **WhatsApp: messages to new numbers could be lost; `getMessage` added.** Client: a campaign showed as sent but the messages never arrived.
   - What the receipts showed: campaign «فير» from «رقم الشركة 2» had both messages left at WhatsApp status 1 (pending). No delivery receipt came within minutes.

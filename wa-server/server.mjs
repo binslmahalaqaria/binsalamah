@@ -310,7 +310,11 @@ function makeSession(src) {
     s.sock = sock;
     // Raw receipts and server acks for the debug log (who confirmed what, and retry requests).
     sock.ws.on("CB:receipt", (n) => debugPush({ src: s.id, receipt: n?.attrs }));
-    sock.ws.on("CB:ack,class:message", (n) => debugPush({ src: s.id, ack: n?.attrs }));
+    sock.ws.on("CB:ack,class:message", (n) => {
+      debugPush({ src: s.id, ack: n?.attrs });
+      // WhatsApp refused the message (e.g. 463: a first message to this number from a linked device is not allowed).
+      if (n?.attrs?.error && n.attrs.id) campAck(n.attrs.id, 0, n.attrs.error);
+    });
     // Credential saves run one after another, and shutdown waits for the last one (client 2026-11-11: the number
     // needed a new QR every day — a restart in the middle of a save could leave the link's keys half written).
     let saving = Promise.resolve();
@@ -557,11 +561,11 @@ const campSettings = (b, cur) => {
 // Delivery receipts for campaign messages (client 2026-11-28: «يقول تم الارسال ولاكن ماتم»): WhatsApp's status per
 // message, 0 error, 1 pending, 2 reached WhatsApp's server, 3 delivered to the phone, 4 read, 5 played.
 // A function declaration so the socket handlers above can call it.
-function campAck(id, st) {
+function campAck(id, st, code) {
   for (const c of campaigns) {
     const r = c.recipients.find((x) => x.msgId === id);
     if (!r) continue;
-    if (st === 0) { r.status = "failed"; r.error = "رفضها واتساب"; }
+    if (st === 0) { r.status = "failed"; r.error = "رفضها واتساب" + (code ? " (" + code + ")" : ""); }
     else if (st > (r.ack || 0)) { r.ack = st; if (st >= 3) r.deliveredAt = Date.now(); }
     saveCampaigns();
     return;
