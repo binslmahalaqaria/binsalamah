@@ -50,7 +50,19 @@ const PORT = Number(process.env.PORT || 4100);
 const PROJECT = process.env.FIREBASE_PROJECT_ID || envFromDotLocal("NEXT_PUBLIC_FIREBASE_PROJECT_ID");
 const ORIGINS = (process.env.CRM_ORIGIN || "http://localhost:3000,https://www.binslmahre.com,https://binslmahre.com").split(",").map((s) => s.trim());
 if (!PROJECT) throw new Error("FIREBASE_PROJECT_ID is not set");
-const log = pino({ level: "warn" });
+// Warnings and errors go to the console as before. Lines about delivery (retry, receipts, sessions) are also kept
+// in a short in-memory list a manager can read at /api/debug/log (client 2026-11-28: campaign messages not arriving).
+const debugRing = [];
+const debugPush = (o) => { debugRing.push(JSON.stringify({ t: new Date().toISOString(), ...o }).slice(0, 800)); if (debugRing.length > 400) debugRing.shift(); };
+const log = pino({ level: "info" }, {
+  write(line) {
+    try {
+      const o = JSON.parse(line);
+      if (o.level >= 40) process.stdout.write(line);
+      if (o.level >= 40 || /retry|receipt|ack|decrypt|session|prekey|relay|send/i.test(String(o.msg || ""))) debugPush({ lvl: o.level, msg: o.msg, ...(o.err ? { err: String(o.err?.message || o.err).slice(0, 300) } : {}), ...(o.attrs ? { attrs: o.attrs } : {}), ...(o.key ? { key: o.key } : {}) });
+    } catch { /* not JSON */ }
+  },
+});
 // One stray error from a WhatsApp session (a dropped socket, a failed media fetch…) must not take the whole service down:
 // Node would exit and Railway would show «Deploy crashed» until it restarts. Log it and carry on.
 process.on("uncaughtException", (e) => console.error("[uncaughtException]", e?.stack || e));
@@ -296,6 +308,9 @@ function makeSession(src) {
       getMessage: async (key) => s.sent.get(key.id) || s.media[key.id]?.message || undefined,
     });
     s.sock = sock;
+    // Raw receipts and server acks for the debug log (who confirmed what, and retry requests).
+    sock.ws.on("CB:receipt", (n) => debugPush({ src: s.id, receipt: n?.attrs }));
+    sock.ws.on("CB:ack,class:message", (n) => debugPush({ src: s.id, ack: n?.attrs }));
     // Credential saves run one after another, and shutdown waits for the last one (client 2026-11-11: the number
     // needed a new QR every day — a restart in the middle of a save could leave the link's keys half written).
     let saving = Promise.resolve();
@@ -409,7 +424,7 @@ function makeSession(src) {
     });
     sock.ev.on("messages.update", (us) => {
       for (const { key, update } of us || []) {
-        if (key?.fromMe && key.id && update?.status != null) campAck(key.id, Number(update.status));
+        if (key?.fromMe && key.id && update?.status != null) { campAck(key.id, Number(update.status)); debugPush({ src: s.id, upd: key.id, jid: key.remoteJid, status: update.status }); }
         if (!key?.remoteJid || key.fromMe || !(Number(update?.status) >= 4)) continue; // 4 = read, 5 = played
         const c = s.store.chats[canon(key.remoteJid)];
         if (c?.unread) { c.unread = 0; s.dirty = true; }
@@ -585,6 +600,7 @@ setInterval(async () => {
         s.ingest(sent, false);
         r.status = "sent";
         r.msgId = sent?.key?.id || null;
+        debugPush({ camp: c.id, to: hit?.jid || r.jid, lid: hit?.lid || null, key: sent?.key, status: sent?.status });
         r.ack = Math.max(r.ack || 0, Number(sent?.status) || 1);
       } catch (e) {
         r.status = "failed";
@@ -786,6 +802,7 @@ http.createServer(async (req, res) => {
         return send(res, 200, { campaign: campPub(c) });
       }
     }
+    if (url.pathname === "/api/debug/log") return who.mgr ? send(res, 200, { lines: debugRing }) : send(res, 403, { error: "forbidden" });
     const cs = url.pathname.match(/^\/api\/campaigns\/([\w-]+)\/settings$/);
     if (cs && req.method === "POST") {
       if (!who.mgr) return send(res, 403, { error: "forbidden" });
