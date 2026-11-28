@@ -521,6 +521,12 @@ const toJid = (raw) => {
   return /^\d{10,15}$/.test(d) ? d + "@s.whatsapp.net" : null;
 };
 const clampN = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+// Batch size, pause after a batch (minutes) and the gap between messages (seconds), set by the manager.
+const campSettings = (b, cur) => {
+  const batch = clampN(b.batch, 1, 100, cur.batch ?? 10), pauseMin = clampN(b.pauseMin, 1, 600, cur.pauseMin ?? 30);
+  const gapMin = clampN(b.gapMin, 5, 600, cur.gapMin ?? 20), gapMax = Math.max(gapMin, clampN(b.gapMax, 5, 600, cur.gapMax ?? 45));
+  return { batch, pauseMin, gapMin, gapMax };
+};
 const campPub = (c) => {
   const n = (st) => c.recipients.filter((r) => r.status === st).length;
   const { recipients, ...rest } = c;
@@ -558,7 +564,7 @@ setInterval(async () => {
       r.at = now;
       c.inBatch = (c.inBatch || 0) + 1;
       if (c.inBatch >= c.batch) { c.inBatch = 0; c.nextAt = now + c.pauseMin * 60_000; }
-      else c.nextAt = now + (20 + Math.random() * 25) * 1000;
+      else { const lo = c.gapMin ?? 20, hi = Math.max(lo, c.gapMax ?? 45); c.nextAt = now + (lo + Math.random() * (hi - lo)) * 1000; }
       saveCampaigns();
     }
   } catch (e) {
@@ -742,7 +748,7 @@ http.createServer(async (req, res) => {
         if (!recipients.length) return send(res, 400, { error: "no_numbers" });
         const c = {
           id: "c" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), name: String(body.name || "حملة").trim().slice(0, 80),
-          source: csrc.id, sourceLabel: csrc.label, text, image, batch: clampN(body.batch, 1, 50, 10), pauseMin: clampN(body.pauseMin, 5, 240, 30),
+          source: csrc.id, sourceLabel: csrc.label, text, image, ...campSettings(body, {}),
           status: "running", createdAt: Date.now(), by: who.uid, nextAt: Date.now(), inBatch: 0, recipients,
         };
         if (buf) fs.writeFileSync(path.join(CAMP_DIR, c.id + ".img"), buf);
@@ -750,6 +756,19 @@ http.createServer(async (req, res) => {
         saveCampaigns();
         return send(res, 200, { campaign: campPub(c) });
       }
+    }
+    const cs = url.pathname.match(/^\/api\/campaigns\/([\w-]+)\/settings$/);
+    if (cs && req.method === "POST") {
+      if (!who.mgr) return send(res, 403, { error: "forbidden" });
+      const c = campaigns.find((x) => x.id === cs[1]);
+      if (!c) return send(res, 404, { error: "not_found" });
+      const oldPause = c.pauseMin;
+      Object.assign(c, campSettings(body, c));
+      // A pause already running is re-timed to the new length; a batch already full ends now.
+      if (c.status === "running" && (c.inBatch || 0) === 0 && c.nextAt > Date.now() + 60_000) c.nextAt += (c.pauseMin - oldPause) * 60_000;
+      if ((c.inBatch || 0) >= c.batch) { c.inBatch = 0; c.nextAt = Date.now() + c.pauseMin * 60_000; }
+      saveCampaigns();
+      return send(res, 200, { campaign: campPub(c) });
     }
     const cm = url.pathname.match(/^\/api\/campaigns\/([\w-]+)\/(pause|resume|cancel)$/);
     if (cm && req.method === "POST") {

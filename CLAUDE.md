@@ -420,6 +420,12 @@ Update this table the moment a new secret, API key, or config value is introduce
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
 
+- **2026-11-28** — **WhatsApp campaigns: the manager sets every number.** Client: «الاستراحة بين الدفعات و عدد الرسائل خلها اقدر اتحكم بالأرقام».
+  - The form's boxes are typed freely (Arabic digits are turned into English ones) and only read when used. Before, each keystroke was clamped.
+  - Limits: batch size 1–100, pause 1–600 minutes, and new «أقل / أكثر وقت بين رسالة والثانية» settings of 5–600 seconds (default 20–45). The wait between messages is random between those two numbers.
+  - Each running or paused campaign has «⚙ الإعدادات» to change these. The new route `POST /api/campaigns/:id/settings` in `wa-server/server.mjs` (`campSettings`) re-times a pause that is already running.
+  - Campaigns made before this keep 20–45 seconds.
+
 - **2026-11-26** — **«حملات واتساب» (WhatsApp campaigns), managers only.** Client: send an offer to an Excel list from a chosen number, 10 at a time with a 30-min pause, so the number isn't blocked.
   - **Page** — `app/[locale]/admin/wa-campaigns/page.tsx`:
     - takes an Excel upload (`read-excel-file`), auto-detects the phone and name columns, and accepts an optional image (shrunk to 1600 px JPEG);

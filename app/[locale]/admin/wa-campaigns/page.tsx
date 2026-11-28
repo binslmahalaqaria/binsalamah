@@ -16,7 +16,7 @@ import { Empty, PageHeader, Pill } from "@/components/crm/ui";
 type Cell = string | number | boolean | Date | null;
 interface Recipient { phone: string; name: string; status: "pending" | "sent" | "failed" | "invalid"; at: number | null; error: string | null }
 interface Campaign {
-  id: string; name: string; source: string; sourceLabel: string; text: string; image: string | null; batch: number; pauseMin: number;
+  id: string; name: string; source: string; sourceLabel: string; text: string; image: string | null; batch: number; pauseMin: number; gapMin?: number; gapMax?: number;
   status: "running" | "paused" | "done" | "cancelled"; createdAt: number; nextAt: number; note: string | null;
   total: number; sent: number; failed: number; invalid: number; pending: number; recipients: Recipient[];
 }
@@ -33,6 +33,32 @@ const STATUS: Record<Campaign["status"], [string, "ok" | "warm" | "muted" | "hot
   running: ["جارٍ الإرسال", "ok"], paused: ["موقوفة", "warm"], done: ["انتهت", "muted"], cancelled: ["ملغاة", "hot"],
 };
 const R_STATUS: Record<Recipient["status"], string> = { pending: "بالانتظار", sent: "أُرسلت", failed: "فشل", invalid: "ليس على واتساب" };
+/** Number boxes are typed freely and only read (and clamped) when used. */
+const n = (v: string, lo: number, hi: number, def: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v.trim() ? Math.min(hi, Math.max(lo, x)) : def; };
+type Settings = { batch: string; pause: string; gapMin: string; gapMax: string };
+const readSettings = (s: Settings) => {
+  const batch = n(s.batch, 1, 100, 10), pauseMin = n(s.pause, 1, 600, 30), gapMin = n(s.gapMin, 5, 600, 20);
+  return { batch, pauseMin, gapMin, gapMax: Math.max(gapMin, n(s.gapMax, 5, 600, 45)) };
+};
+
+/** The four sending numbers, shared by the new-campaign form and a campaign's «الإعدادات». */
+function SettingsFields({ s, set }: { s: Settings; set: (s: Settings) => void }) {
+  const box = (k: keyof Settings, label: string, hint: string) => (
+    <label className="grid gap-1 text-[13px]">{label}
+      <input inputMode="numeric" value={s[k]} onChange={(e) => set({ ...s, [k]: e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "") })} />
+      <span className="crm-hint">{hint}</span>
+    </label>
+  );
+  return (
+    <>
+      {box("batch", "عدد الرسائل في كل دفعة", "من 1 إلى 100")}
+      {box("pause", "الاستراحة بين الدفعات (دقيقة)", "من 1 إلى 600 دقيقة")}
+      {box("gapMin", "أقل وقت بين رسالة والثانية (ثانية)", "من 5 ثواني")}
+      {box("gapMax", "أكثر وقت بين رسالة والثانية (ثانية)", "الوقت يتغيّر عشوائياً بين الرقمين")}
+    </>
+  );
+}
+
 const hm = (ts: number) => new Date(ts).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" });
 
 /** Shrinks a photo to at most 1600 px (JPEG) so it uploads fast and stays well under WhatsApp's limits. */
@@ -62,8 +88,9 @@ export default function WaCampaignsPage() {
   const [nameCol, setNameCol] = useState(-1);
   const [text, setText] = useState("");
   const [image, setImage] = useState<string | null>(null);
-  const [batch, setBatch] = useState(10);
-  const [pause, setPause] = useState(30);
+  const [sets, setSets] = useState<Settings>({ batch: "10", pause: "30", gapMin: "20", gapMax: "45" });
+  const { batch, pauseMin: pause, gapMin, gapMax } = readSettings(sets);
+  const [edit, setEdit] = useState<{ id: string; s: Settings } | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [now, setNow] = useState(0); // refreshed with each load (no Date.now() during render)
@@ -119,17 +146,17 @@ export default function WaCampaignsPage() {
 
   const src = sources?.find((s) => s.id === source);
   const sample = text.split("{الاسم}").join(list[0]?.name || "محمد").replace(/[ \t]{2,}/g, " ").trim();
-  const hours = list.length ? Math.ceil(list.length / batch) * pause / 60 + list.length * 32 / 3600 : 0;
+  const hours = list.length ? Math.ceil(list.length / batch) * pause / 60 + list.length * ((gapMin + gapMax) / 2 + 2) / 3600 : 0;
 
   async function start() {
     if (!source) return toast("اختر الرقم اللي تنرسل منه");
     if (!list.length) return toast("ارفع ملف الإكسيل واختر عمود الأرقام");
     if (!text.trim() && !image) return toast("اكتب الرسالة أو أرفق صورة");
     if (src?.status !== "open") return toast("الرقم المختار غير متصل الحين — اربطه من قسم واتساب أولاً");
-    if (!window.confirm(`إرسال الحملة إلى ${list.length} رقم من «${src?.label}»؟\n${batch} رسائل ثم استراحة ${pause} دقيقة — تقريباً ${hours.toFixed(1)} ساعة.`)) return;
+    if (!window.confirm(`إرسال الحملة إلى ${list.length} رقم من «${src?.label}»؟\n${batch} رسائل (${gapMin}–${gapMax} ثانية بينها) ثم استراحة ${pause} دقيقة — تقريباً ${hours.toFixed(1)} ساعة.`)) return;
     setBusy(true);
     try {
-      await waApi("/api/campaigns", { name: name.trim() || "حملة " + new Date().toLocaleDateString("ar-SA-u-nu-latn"), source, text: text.trim(), dataUrl: image, list, batch, pauseMin: pause });
+      await waApi("/api/campaigns", { name: name.trim() || "حملة " + new Date().toLocaleDateString("ar-SA-u-nu-latn"), source, text: text.trim(), dataUrl: image, list, batch, pauseMin: pause, gapMin, gapMax });
       toast("بدأت الحملة — تقدر تقفل الصفحة، الإرسال يكمل من الخادم");
       setRows([]); setFileName(""); setPhoneCol(-1); setNameCol(-1); setText(""); setImage(null); setName("");
       load();
@@ -139,6 +166,11 @@ export default function WaCampaignsPage() {
   async function act(c: Campaign, a: "pause" | "resume" | "cancel") {
     if (a === "cancel" && !window.confirm("إلغاء الحملة «" + c.name + "»؟ الرسائل المتبقية ما بتنرسل.")) return;
     try { await waApi(`/api/campaigns/${c.id}/${a}`, {}); load(); } catch { toast("تعذّر التنفيذ"); }
+  }
+  async function saveEdit() {
+    if (!edit) return;
+    try { await waApi(`/api/campaigns/${edit.id}/settings`, readSettings(edit.s)); setEdit(null); toast("تم تعديل إعدادات الحملة"); load(); }
+    catch { toast("تعذّر حفظ الإعدادات"); }
   }
 
   if (!data.isMgr) return <Empty>هذا القسم للمدير فقط.</Empty>;
@@ -192,12 +224,7 @@ export default function WaCampaignsPage() {
           <textarea rows={8} value={text} placeholder={"السلام عليكم {الاسم} 🌷\n…تفاصيل العرض…"} onChange={(e) => setText(e.target.value)} />
           <span className="crm-hint">اكتب «{"{الاسم}"}» ويتبدّل باسم كل عميل من ملف الإكسيل.</span>
         </label>
-        <label className="grid gap-1 text-[13px]">عدد الرسائل في كل دفعة
-          <input inputMode="numeric" value={batch} onChange={(e) => setBatch(Math.max(1, Math.min(50, +e.target.value || 1)))} />
-        </label>
-        <label className="grid gap-1 text-[13px]">الاستراحة بين الدفعات (دقيقة)
-          <input inputMode="numeric" value={pause} onChange={(e) => setPause(Math.max(5, Math.min(240, +e.target.value || 5)))} />
-        </label>
+        <SettingsFields s={sets} set={setSets} />
 
         {(image || text.trim()) && (
           <div className="sm:col-span-2">
@@ -213,7 +240,7 @@ export default function WaCampaignsPage() {
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button type="button" className="crm-btn primary" disabled={busy} onClick={start}>{busy ? "جارٍ البدء…" : "ابدأ الإرسال"}</button>
-          {list.length > 0 && <span className="text-[13px] text-[var(--crm-ink-3)]">{list.length} رقم · {batch} كل دفعة · استراحة {pause} د · تقريباً {hours.toFixed(1)} ساعة</span>}
+          {list.length > 0 && <span className="text-[13px] text-[var(--crm-ink-3)]">{list.length} رقم · {batch} كل دفعة · {gapMin}–{gapMax} ث بين الرسائل · استراحة {pause} د · تقريباً {hours.toFixed(1)} ساعة</span>}
         </div>
       </div>
 
@@ -232,9 +259,20 @@ export default function WaCampaignsPage() {
                   <span className="ms-auto flex gap-1.5">
                     {c.status === "running" && <button type="button" className="crm-btn sm" onClick={() => act(c, "pause")}>⏸ إيقاف مؤقت</button>}
                     {c.status === "paused" && <button type="button" className="crm-btn sm primary" onClick={() => act(c, "resume")}>▶ استئناف</button>}
+                    {["running", "paused"].includes(c.status) && <button type="button" className="crm-btn sm" onClick={() => setEdit(edit?.id === c.id ? null : { id: c.id, s: { batch: String(c.batch), pause: String(c.pauseMin), gapMin: String(c.gapMin ?? 20), gapMax: String(c.gapMax ?? 45) } })}>⚙ الإعدادات</button>}
                     {["running", "paused"].includes(c.status) && <button type="button" className="crm-btn sm danger" onClick={() => act(c, "cancel")}>إلغاء</button>}
                   </span>
                 </div>
+                <div className="text-[12.5px] text-[var(--crm-ink-3)]">{c.batch} رسائل كل دفعة · {c.gapMin ?? 20}–{c.gapMax ?? 45} ثانية بين الرسائل · استراحة {c.pauseMin} دقيقة</div>
+                {edit?.id === c.id && (
+                  <div className="grid gap-3 rounded-lg border border-[var(--crm-line)] p-3 sm:grid-cols-2">
+                    <SettingsFields s={edit.s} set={(s) => setEdit({ id: c.id, s })} />
+                    <div className="flex gap-2 sm:col-span-2">
+                      <button type="button" className="crm-btn primary sm" onClick={saveEdit}>حفظ</button>
+                      <button type="button" className="crm-btn ghost sm" onClick={() => setEdit(null)}>إلغاء</button>
+                    </div>
+                  </div>
+                )}
                 <div className="h-2 overflow-hidden rounded-full bg-[var(--crm-surface-2)]"><div className="h-full bg-[var(--crm-ok)]" style={{ width: (c.total ? (done / c.total) * 100 : 0) + "%" }} /></div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
                   <span>أُرسلت: <b>{c.sent}</b> من {c.total}</span>
