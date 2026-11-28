@@ -398,6 +398,7 @@ function makeSession(src) {
     });
     sock.ev.on("messages.update", (us) => {
       for (const { key, update } of us || []) {
+        if (key?.fromMe && key.id && update?.status != null) campAck(key.id, Number(update.status));
         if (!key?.remoteJid || key.fromMe || !(Number(update?.status) >= 4)) continue; // 4 = read, 5 = played
         const c = s.store.chats[canon(key.remoteJid)];
         if (c?.unread) { c.unread = 0; s.dirty = true; }
@@ -527,11 +528,26 @@ const campSettings = (b, cur) => {
   const gapMin = clampN(b.gapMin, 5, 600, cur.gapMin ?? 20), gapMax = Math.max(gapMin, clampN(b.gapMax, 5, 600, cur.gapMax ?? 45));
   return { batch, pauseMin, gapMin, gapMax };
 };
+// Delivery receipts for campaign messages (client 2026-11-28: «يقول تم الارسال ولاكن ماتم»): WhatsApp's status per
+// message, 0 error, 1 pending, 2 reached WhatsApp's server, 3 delivered to the phone, 4 read, 5 played.
+// A function declaration so the socket handlers above can call it.
+function campAck(id, st) {
+  for (const c of campaigns) {
+    const r = c.recipients.find((x) => x.msgId === id);
+    if (!r) continue;
+    if (st === 0) { r.status = "failed"; r.error = "رفضها واتساب"; }
+    else if (st > (r.ack || 0)) { r.ack = st; if (st >= 3) r.deliveredAt = Date.now(); }
+    saveCampaigns();
+    return;
+  }
+}
 const campPub = (c) => {
   const n = (st) => c.recipients.filter((r) => r.status === st).length;
   const { recipients, ...rest } = c;
-  return { ...rest, total: recipients.length, sent: n("sent"), failed: n("failed"), invalid: n("invalid"), pending: n("pending"),
-    recipients: recipients.map((r) => ({ phone: r.phone, name: r.name, status: r.status, at: r.at || null, error: r.error || null })) };
+  const sent = recipients.filter((r) => r.status === "sent");
+  return { ...rest, total: recipients.length, sent: sent.length, failed: n("failed"), invalid: n("invalid"), pending: n("pending"),
+    delivered: sent.some((r) => r.ack != null) ? sent.filter((r) => (r.ack || 0) >= 3).length : null, read: sent.filter((r) => (r.ack || 0) >= 4).length,
+    recipients: recipients.map((r) => ({ phone: r.phone, name: r.name, status: r.status, at: r.at || null, error: r.error || null, ack: r.ack ?? null })) };
 };
 let campBusy = false;
 setInterval(async () => {
@@ -557,6 +573,8 @@ setInterval(async () => {
         const sent = await s.sock.sendMessage(hit?.jid || r.jid, content);
         s.ingest(sent, false);
         r.status = "sent";
+        r.msgId = sent?.key?.id || null;
+        r.ack = Math.max(r.ack || 0, Number(sent?.status) || 1);
       } catch (e) {
         r.status = "failed";
         r.error = String(e?.message || e).slice(0, 200);

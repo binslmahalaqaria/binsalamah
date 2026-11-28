@@ -420,6 +420,12 @@ Update this table the moment a new secret, API key, or config value is introduce
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
 
+- **2026-11-28** — **WhatsApp campaigns: real delivery status.** Client: «يقول تم الارسال ولاكن في الحقيقة ماتم».
+  - What was checked: the 3 test campaigns (2 numbers each) are in the server's chat store as messages sent from our side. «أُرسلت» only meant that `sendMessage` returned, so the page could not say whether they reached the phone.
+  - Each campaign message now keeps its id (`msgId`) and WhatsApp's receipt (`ack`). `campAck` is fed by `messages.update` for messages we sent: 2 means it reached WhatsApp, 3 delivered, 4 read, and 0 marks the message failed.
+  - The page shows «طلعت / وصلت / قُرئت / ما وصلت بعد» per campaign and per number.
+  - Campaigns sent before this have no receipts.
+
 - **2026-11-28** — **WhatsApp campaigns: the manager sets every number.** Client: «الاستراحة بين الدفعات و عدد الرسائل خلها اقدر اتحكم بالأرقام».
   - The form's boxes are typed freely (Arabic digits are turned into English ones) and only read when used. Before, each keystroke was clamped.
   - Limits: batch size 1–100, pause 1–600 minutes, and new «أقل / أكثر وقت بين رسالة والثانية» settings of 5–600 seconds (default 20–45). The wait between messages is random between those two numbers.

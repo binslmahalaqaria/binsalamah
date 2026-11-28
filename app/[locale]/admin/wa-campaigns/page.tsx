@@ -14,11 +14,11 @@ import { localPhone, waApi, WA_STATUS_AR, type WaSource } from "@/lib/crm/wa";
 import { Empty, PageHeader, Pill } from "@/components/crm/ui";
 
 type Cell = string | number | boolean | Date | null;
-interface Recipient { phone: string; name: string; status: "pending" | "sent" | "failed" | "invalid"; at: number | null; error: string | null }
+interface Recipient { phone: string; name: string; status: "pending" | "sent" | "failed" | "invalid"; at: number | null; error: string | null; ack: number | null }
 interface Campaign {
   id: string; name: string; source: string; sourceLabel: string; text: string; image: string | null; batch: number; pauseMin: number; gapMin?: number; gapMax?: number;
   status: "running" | "paused" | "done" | "cancelled"; createdAt: number; nextAt: number; note: string | null;
-  total: number; sent: number; failed: number; invalid: number; pending: number; recipients: Recipient[];
+  total: number; sent: number; delivered?: number; read?: number; failed: number; invalid: number; pending: number; recipients: Recipient[];
 }
 
 /** Same rule as the server: Saudi mobiles in any common form, or 10–15 digits. */
@@ -33,6 +33,9 @@ const STATUS: Record<Campaign["status"], [string, "ok" | "warm" | "muted" | "hot
   running: ["جارٍ الإرسال", "ok"], paused: ["موقوفة", "warm"], done: ["انتهت", "muted"], cancelled: ["ملغاة", "hot"],
 };
 const R_STATUS: Record<Recipient["status"], string> = { pending: "بالانتظار", sent: "أُرسلت", failed: "فشل", invalid: "ليس على واتساب" };
+/** WhatsApp's own receipt: 2 reached WhatsApp, 3 on the client's phone, 4+ read. Older campaigns have none. */
+const rLabel = (r: Recipient) => r.status !== "sent" ? R_STATUS[r.status]
+  : r.ack == null ? "أُرسلت (بدون إشعار وصول)" : r.ack >= 4 ? "✓✓ قُرئت" : r.ack >= 3 ? "✓✓ وصلت" : "✓ طلعت — ما وصلت لجواله بعد";
 /** Number boxes are typed freely and only read (and clamped) when used. */
 const n = (v: string, lo: number, hi: number, def: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v.trim() ? Math.min(hi, Math.max(lo, x)) : def; };
 type Settings = { batch: string; pause: string; gapMin: string; gapMax: string };
@@ -275,7 +278,9 @@ export default function WaCampaignsPage() {
                 )}
                 <div className="h-2 overflow-hidden rounded-full bg-[var(--crm-surface-2)]"><div className="h-full bg-[var(--crm-ok)]" style={{ width: (c.total ? (done / c.total) * 100 : 0) + "%" }} /></div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-                  <span>أُرسلت: <b>{c.sent}</b> من {c.total}</span>
+                  <span>طلعت: <b>{c.sent}</b> من {c.total}</span>
+                  {c.delivered != null && <span className="text-[var(--crm-ok)]">وصلت: <b>{c.delivered}</b>{c.read ? ` · قُرئت ${c.read}` : ""}</span>}
+                  {c.delivered != null && c.sent - c.delivered > 0 && <span className="text-[var(--crm-warn)]">ما وصلت بعد: {c.sent - c.delivered}</span>}
                   {c.invalid > 0 && <span className="text-[var(--crm-ink-3)]">ليست على واتساب: {c.invalid}</span>}
                   {c.failed > 0 && <span className="text-[var(--crm-danger)]">فشل: {c.failed}</span>}
                   {c.status === "running" && c.note === "waiting" && <span className="text-[var(--crm-warn)]">الرقم غير متصل — ينتظر رجوعه</span>}
@@ -290,7 +295,7 @@ export default function WaCampaignsPage() {
                         {c.recipients.map((r) => (
                           <tr key={r.phone}>
                             <td className="num" dir="ltr">{localPhone(r.phone)}</td><td>{r.name || "—"}</td>
-                            <td className={r.status === "failed" ? "text-[var(--crm-danger)]" : r.status === "sent" ? "text-[var(--crm-ok)]" : ""} title={r.error || undefined}>{R_STATUS[r.status]}</td>
+                            <td className={r.status === "failed" ? "text-[var(--crm-danger)]" : r.status === "sent" && (r.ack ?? 0) >= 3 ? "text-[var(--crm-ok)]" : r.status === "sent" ? "text-[var(--crm-warn)]" : ""} title={r.error || undefined}>{rLabel(r)}</td>
                             <td>{r.at ? hm(r.at) : "—"}</td>
                           </tr>
                         ))}
