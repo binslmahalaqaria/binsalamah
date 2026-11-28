@@ -249,8 +249,18 @@ function makeSession(src) {
     return n;
   };
 
+  /**
+   * Messages we sent, kept so WhatsApp's «retry» requests can be answered (client 2026-11-28: campaign messages
+   * showed as sent but never arrived). A phone that has no encryption session with us yet asks for the message
+   * again; without getMessage the library has nothing to resend and the message is lost.
+   */
+  s.sent = new Map();
   s.ingest = (m, notify) => {
     if (!m?.key) return;
+    if (m.key.fromMe && m.key.id && m.message) {
+      s.sent.set(m.key.id, m.message);
+      if (s.sent.size > 3000) s.sent.delete(s.sent.keys().next().value);
+    }
     learnLid(m.key);
     const jid = canon(m.key?.remoteJid);
     if (skip(jid)) return;
@@ -283,6 +293,7 @@ function makeSession(src) {
       // "Desktop" identities (Mac OS / Windows) get refused by WhatsApp with 428 on this library version, so keep the default.
       browser: Browsers.appropriate("Bin Slmah CRM"),
       syncFullHistory: true, markOnlineOnConnect: false, printQRInTerminal: false,
+      getMessage: async (key) => s.sent.get(key.id) || s.media[key.id]?.message || undefined,
     });
     s.sock = sock;
     // Credential saves run one after another, and shutdown waits for the last one (client 2026-11-11: the number

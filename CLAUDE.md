@@ -420,6 +420,13 @@ Update this table the moment a new secret, API key, or config value is introduce
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
 
+- **2026-11-28** — **WhatsApp: messages to new numbers could be lost; `getMessage` added.** Client: a campaign showed as sent but the messages never arrived.
+  - What the receipts showed: campaign «فير» from «رقم الشركة 2» had both messages left at WhatsApp status 1 (pending). No delivery receipt came within minutes.
+  - Cause: `makeWASocket` had no `getMessage`. A phone without an encryption session with us (a first contact, or after relinking) answers with a «retry» receipt, and the library resends the message only if `getMessage` returns it. Without that, the message is never delivered.
+  - Fix in `wa-server/server.mjs`: `s.sent` keeps the last 3000 messages we sent (filled by `s.ingest` for our own messages), and `getMessage` returns from it, falling back to `s.media`.
+  - The cache is in memory, so a retry after a server restart can't be answered.
+  - Affects every send: CRM chat, media, campaigns.
+
 - **2026-11-28** — **WhatsApp campaigns: real delivery status.** Client: «يقول تم الارسال ولاكن في الحقيقة ماتم».
   - What was checked: the 3 test campaigns (2 numbers each) are in the server's chat store as messages sent from our side. «أُرسلت» only meant that `sendMessage` returned, so the page could not say whether they reached the phone.
   - Each campaign message now keeps its id (`msgId`) and WhatsApp's receipt (`ack`). `campAck` is fed by `messages.update` for messages we sent: 2 means it reached WhatsApp, 3 delivered, 4 read, and 0 marks the message failed.
