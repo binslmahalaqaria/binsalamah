@@ -419,6 +419,14 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+
+- **2026-11-29** — **Opening screen redone in the style of mnzil.com's, in our identity.** Client: «بن سلمه يدلك مب حلوة… خلها زي طريقة منزل بس على هويتنا حط كم جملة».
+  - `components/site/Splash.tsx` is now a white page with a fixed line «بيت العمر» in charcoal.
+  - Inside a soft grey box, «بعيد؟ / غالي؟ / محيّرك؟» flip up one after another (grey). They land on «صار أقرب!» (charcoal), with a brand-gold underline drawn in under it.
+  - The dark brand mark rises in below, and the page fades onto the site at about 4.1 s.
+  - The text is our own and English has its own lines. Pure CSS.
+  - Unchanged: once per session, home page only, tap to skip. With reduced motion, only the final words show.
+  - The grey door panels and «بن سلمه يدلك» are gone (`introLead` is no longer used here). Checked locally frame by frame.
 - **2026-11-28** — **Correction: 463 depends on the sending number, not on prior contact.** The client sent from «رقم الشركة 1» (0567140388) to numbers that had never written to it, and they arrived (receipts ✓✓, even read). From «رقم الشركة 2» (0565369289, added recently) every message got 463. So the refusal is WhatsApp limiting that newer number, not a rule about prior chats; the «tctoken» explanation in the entries below was wrong. The page's label and note were reworded.
 - **2026-11-28** — **WhatsApp campaigns: plain reason and a list of the numbers that didn't get it.** A 463 refusal reads «ما وصلت — العميل ما راسل هذا الرقم قبل». Each campaign with failures has «⬇ أرقام ما وصلت (مع روابط واتساب)», an Excel with the name, number, reason and a wa.me link with the message ready (`exportFailed`), so the client can send them by hand from the phone. A note under «الإرسال من رقم» explains the rule.
 

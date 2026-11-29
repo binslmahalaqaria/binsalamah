@@ -1,16 +1,27 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
-// Seconds the words stay before the two panels part and show the site.
-const END = 3.3;
+// Each rotating word shows for STEP seconds; the last one stays, then the page fades in at END.
+const START = 0.75;
+const STEP = 0.62;
+
+// Our own lines (client 2026-11-29: «خلها زي طريقة منزل بس على هويتنا حط كم جملة»): a fixed first line, then
+// questions that flip one after another and settle on the answer.
+const LINES = {
+  ar: { lead: "بيت العمر", flips: ["بعيد؟", "غالي؟", "محيّرك؟"], last: "صار أقرب!" },
+  en: { lead: "Your dream home", flips: ["too far?", "too pricey?", "confusing?"], last: "now closer!" },
+};
 
 /**
- * Opening page on the home page (client 2026-11-07): two grey panels carrying the brand pattern, with the mark and
- * «بن سلمه يدلك» in the site font; then the panels part like a door onto the site. Pure CSS so it never waits for
- * JavaScript. The inline script only shows it once per browser session, keeps it off other pages (someone opening an
- * offer link goes straight in), and lets a tap skip it.
+ * Opening page on the home page. Client 2026-11-29: like mnzil.com's opener but in our identity: white page, the
+ * fixed line in charcoal and, inside a soft grey box, words that flip up one after another and land on the answer;
+ * the brand mark comes in under it, then the page fades onto the site. Pure CSS so it never waits for JavaScript.
+ * The inline script shows it once per browser session, on the home page only, and lets a tap skip it.
  */
 export async function Splash() {
-  const t = await getTranslations("Site");
+  const L = LINES[(await getLocale()) === "en" ? "en" : "ar"];
+  const words = [...L.flips, L.last];
+  const lastAt = START + STEP * L.flips.length;
+  const END = lastAt + 1.5;
   return (
     <>
       <script
@@ -19,35 +30,50 @@ export async function Splash() {
         }}
       />
       <style>{`
-        .bs-splash{position:fixed;inset:0;z-index:2000;overflow:hidden;cursor:pointer;animation:bs-gone 0s linear ${END + 1.1}s forwards}
-        .bs-splash.bs-skip{animation:bs-fade .35s ease forwards}
-        .bs-pane{position:absolute;top:0;bottom:0;width:50.5%;overflow:hidden;background:#3f3f3f}
-        .bs-pane:before{content:"";position:absolute;inset:-50%;transform:rotate(-18deg);opacity:.5;background:url(/brand/pattern-footer.png) 0 0/96px 96px}
-        .bs-pane.a{left:0;animation:bs-left 1.2s cubic-bezier(.76,0,.24,1) ${END}s forwards}
-        .bs-pane.b{right:0;animation:bs-right 1.2s cubic-bezier(.76,0,.24,1) ${END}s forwards}
-        .bs-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;color:#fff;text-align:center;
-          animation:bs-fade .45s ease ${END - 0.3}s forwards}
-        .bs-mark{width:clamp(60px,9vw,84px);height:auto;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45));animation:bs-in 1.1s cubic-bezier(.2,.7,.2,1) .15s both}
-        .bs-word{font-family:var(--font-crm-body),Tahoma,sans-serif;font-weight:600;font-size:clamp(2.6rem,8vw,5.2rem);line-height:1.3;
-          animation:bs-rise 1s cubic-bezier(.2,.7,.2,1) .65s both}
-        @keyframes bs-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-        @keyframes bs-in{from{opacity:0;transform:scale(.82);filter:blur(8px)}to{opacity:1;transform:none;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))}}
-        @keyframes bs-left{to{transform:translateX(-101%)}}
-        @keyframes bs-right{to{transform:translateX(101%)}}
+        .bs-splash{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;
+          background:#fff;color:#333;text-align:center;cursor:pointer;font-family:var(--font-crm-body),Tahoma,sans-serif;
+          animation:bs-fade .55s ease ${END}s forwards}
+        .bs-splash.bs-skip{animation:bs-fade .3s ease forwards}
+        .bs-lines{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:clamp(2.4rem,8.5vw,5.4rem);line-height:1.25}
+        .bs-lead{animation:bs-up .7s cubic-bezier(.2,.7,.2,1) .1s both}
+        .bs-box{position:relative;display:grid;padding:.05em .5em .12em;border-radius:.42em;background:#f1f1f1;overflow:hidden;
+          animation:bs-pop .6s cubic-bezier(.2,.7,.2,1) .35s both}
+        .bs-w{grid-area:1/1;opacity:0;transform:translateY(105%)}
+        .bs-w.flip{color:#8a8a8a}
+        .bs-w.last{color:#333;position:relative}
+        .bs-w.last:after{content:"";position:absolute;inset-inline:8%;bottom:.04em;height:.09em;border-radius:9px;background:#B79579;
+          transform:scaleX(0);transform-origin:right;animation:bs-line .5s cubic-bezier(.2,.7,.2,1) ${lastAt + 0.35}s forwards}
+        .bs-mark{width:clamp(42px,5.5vw,58px);height:auto;opacity:0;animation:bs-up .6s cubic-bezier(.2,.7,.2,1) ${lastAt + 0.25}s forwards}
+        ${words.map((_, i) => {
+          const at = START + STEP * i;
+          return i < words.length - 1
+            ? `.bs-w.n${i}{animation:bs-in .32s cubic-bezier(.2,.7,.2,1) ${at}s forwards, bs-out .28s cubic-bezier(.6,0,.8,.4) ${at + STEP - 0.24}s forwards}`
+            : `.bs-w.n${i}{animation:bs-in .38s cubic-bezier(.2,.7,.2,1) ${at}s forwards}`;
+        }).join("\n")}
+        @keyframes bs-in{from{opacity:0;transform:translateY(105%)}to{opacity:1;transform:none}}
+        @keyframes bs-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-105%)}}
+        @keyframes bs-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+        @keyframes bs-pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+        @keyframes bs-line{to{transform:scaleX(1)}}
         @keyframes bs-fade{to{opacity:0;visibility:hidden}}
-        @keyframes bs-gone{to{visibility:hidden}}
         @media (prefers-reduced-motion:reduce){
-          .bs-splash{animation:bs-fade .4s ease 1.5s forwards}
-          .bs-pane.a,.bs-pane.b,.bs-center,.bs-mark,.bs-word{animation:none}
+          .bs-splash{animation:bs-fade .4s ease 1.6s forwards}
+          .bs-lead,.bs-box,.bs-mark,.bs-w{animation:none!important;opacity:1;transform:none}
+          .bs-w:not(.last){display:none}
+          .bs-w.last:after{animation:none;transform:none}
         }
       `}</style>
       <div className="bs-splash" aria-hidden>
-        <span className="bs-pane a" />
-        <span className="bs-pane b" />
-        <div className="bs-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="bs-mark" src="/brand/logo-mark-hd-white.png" alt="" />
-          <div className="bs-word">{t("introLead")}</div>        </div>
+        <div className="bs-lines">
+          <span className="bs-lead">{L.lead}</span>
+          <span className="bs-box">
+            {words.map((w, i) => (
+              <span key={w} className={`bs-w n${i} ${i === words.length - 1 ? "last" : "flip"}`}>{w}</span>
+            ))}
+          </span>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="bs-mark" src="/brand/logo-mark-dark.png" alt="" />
       </div>
       <script
         dangerouslySetInnerHTML={{
