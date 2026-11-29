@@ -820,6 +820,18 @@ http.createServer(async (req, res) => {
       saveCampaigns();
       return send(res, 200, { campaign: campPub(c) });
     }
+    // Delete a finished or cancelled campaign from the list, with its image (client 2026-11-29).
+    const cd = url.pathname.match(/^\/api\/campaigns\/([\w-]+)\/delete$/);
+    if (cd && req.method === "POST") {
+      if (!who.mgr) return send(res, 403, { error: "forbidden" });
+      const i = campaigns.findIndex((x) => x.id === cd[1]);
+      if (i < 0) return send(res, 404, { error: "not_found" });
+      if (!["done", "cancelled"].includes(campaigns[i].status)) return send(res, 409, { error: "still_running" });
+      const [c] = campaigns.splice(i, 1);
+      fs.rmSync(path.join(CAMP_DIR, c.id + ".img"), { force: true });
+      saveCampaigns();
+      return send(res, 200, { ok: true });
+    }
     const cm = url.pathname.match(/^\/api\/campaigns\/([\w-]+)\/(pause|resume|cancel)$/);
     if (cm && req.method === "POST") {
       if (!who.mgr) return send(res, 403, { error: "forbidden" });

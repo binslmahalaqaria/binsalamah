@@ -222,8 +222,9 @@ export default function WaCampaignsPage() {
     } catch (e) { toast("تعذّر بدء الحملة" + (e instanceof Error && e.message ? " — " + e.message : "")); }
     finally { setBusy(false); }
   }
-  async function act(c: Campaign, a: "pause" | "resume" | "cancel") {
+  async function act(c: Campaign, a: "pause" | "resume" | "cancel" | "delete") {
     if (a === "cancel" && !window.confirm("إلغاء الحملة «" + c.name + "»؟ الرسائل المتبقية ما بتنرسل.")) return;
+    if (a === "delete" && !window.confirm("حذف الحملة «" + c.name + "» من السجل؟ ما تقدر ترجعها.")) return;
     try { await waApi(`/api/campaigns/${c.id}/${a}`, {}); load(); } catch { toast("تعذّر التنفيذ"); }
   }
   async function saveEdit() {
@@ -331,6 +332,7 @@ export default function WaCampaignsPage() {
                     {c.status === "paused" && <button type="button" className="crm-btn sm primary" onClick={() => act(c, "resume")}>▶ استئناف</button>}
                     {["running", "paused"].includes(c.status) && <button type="button" className="crm-btn sm" onClick={() => setEdit(edit?.id === c.id ? null : { id: c.id, s: { batch: String(c.batch), pause: String(c.pauseMin), gapMin: String(c.gapMin ?? 20), gapMax: String(c.gapMax ?? 45) } })}>⚙ الإعدادات</button>}
                     {["running", "paused"].includes(c.status) && <button type="button" className="crm-btn sm danger" onClick={() => act(c, "cancel")}>إلغاء</button>}
+                    {["done", "cancelled"].includes(c.status) && <button type="button" className="crm-btn sm danger" onClick={() => act(c, "delete")}>🗑 حذف</button>}
                   </span>
                 </div>
                 <div className="text-[12.5px] text-[var(--crm-ink-3)]">{c.batch} رسائل كل دفعة · {c.gapMin ?? 20}–{c.gapMax ?? 45} ثانية بين الرسائل · استراحة {c.pauseMin} دقيقة</div>
