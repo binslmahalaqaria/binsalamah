@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-29** — **Opening screen in the site's colours.** Client approved: the page is now charcoal (#333) with white text, matching the dark hero it fades into. The flipping box is translucent like the site's buttons. The underline is the site's grey (#b8b8b8, no gold anywhere on the site), and the mark is the white one.
 
 - **2026-11-29** — **Opening screen redone in the style of mnzil.com's, in our identity.** Client: «بن سلمه يدلك مب حلوة… خلها زي طريقة منزل بس على هويتنا حط كم جملة».
   - `components/site/Splash.tsx` is now a white page with a fixed line «بيت العمر» in charcoal.

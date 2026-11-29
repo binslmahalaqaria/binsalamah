@@ -13,7 +13,7 @@ const LINES = {
 
 /**
  * Opening page on the home page. Client 2026-11-29: like mnzil.com's opener but in our identity: white page, the
- * fixed line in charcoal and, inside a soft grey box, words that flip up one after another and land on the answer;
+ * fixed line in white on the site's charcoal (so it fades into the dark hero photo) and, inside a translucent box like the site's buttons, words that flip up one after another and land on the answer;
  * the brand mark comes in under it, then the page fades onto the site. Pure CSS so it never waits for JavaScript.
  * The inline script shows it once per browser session, on the home page only, and lets a tap skip it.
  */
@@ -31,17 +31,17 @@ export async function Splash() {
       />
       <style>{`
         .bs-splash{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;
-          background:#fff;color:#333;text-align:center;cursor:pointer;font-family:var(--font-crm-body),Tahoma,sans-serif;
+          background:#333;color:#fff;text-align:center;cursor:pointer;font-family:var(--font-crm-body),Tahoma,sans-serif;
           animation:bs-fade .55s ease ${END}s forwards}
         .bs-splash.bs-skip{animation:bs-fade .3s ease forwards}
         .bs-lines{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:clamp(2.4rem,8.5vw,5.4rem);line-height:1.25}
         .bs-lead{animation:bs-up .7s cubic-bezier(.2,.7,.2,1) .1s both}
-        .bs-box{position:relative;display:grid;padding:.05em .5em .12em;border-radius:.42em;background:#f1f1f1;overflow:hidden;
+        .bs-box{position:relative;display:grid;padding:.05em .5em .12em;border-radius:.42em;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);overflow:hidden;
           animation:bs-pop .6s cubic-bezier(.2,.7,.2,1) .35s both}
         .bs-w{grid-area:1/1;opacity:0;transform:translateY(105%)}
-        .bs-w.flip{color:#8a8a8a}
-        .bs-w.last{color:#333;position:relative}
-        .bs-w.last:after{content:"";position:absolute;inset-inline:8%;bottom:.04em;height:.09em;border-radius:9px;background:#B79579;
+        .bs-w.flip{color:rgba(255,255,255,.55)}
+        .bs-w.last{color:#fff;position:relative}
+        .bs-w.last:after{content:"";position:absolute;inset-inline:8%;bottom:.04em;height:.09em;border-radius:9px;background:#b8b8b8;
           transform:scaleX(0);transform-origin:right;animation:bs-line .5s cubic-bezier(.2,.7,.2,1) ${lastAt + 0.35}s forwards}
         .bs-mark{width:clamp(42px,5.5vw,58px);height:auto;opacity:0;animation:bs-up .6s cubic-bezier(.2,.7,.2,1) ${lastAt + 0.25}s forwards}
         ${words.map((_, i) => {
@@ -73,7 +73,7 @@ export async function Splash() {
           </span>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="bs-mark" src="/brand/logo-mark-dark.png" alt="" />
+        <img className="bs-mark" src="/brand/logo-mark-hd-white.png" alt="" />
       </div>
       <script
         dangerouslySetInnerHTML={{
