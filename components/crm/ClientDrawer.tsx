@@ -14,7 +14,7 @@ import { SentBadge } from "./SentBadge";
 import { SOLD_ST, TEMPS, lbl } from "@/lib/crm/constants";
 import { TaskRow } from "./TaskRow";
 import { ProposalRow, ViewingRow } from "./Journey";
-import { InterestRow, reqInterestOffers } from "./Interests";
+import { InterestRow } from "./Interests";
 
 export function ClientDrawer() {
   const { data, drawer, closeClient, openModal, toast } = useCrm();
@@ -185,22 +185,19 @@ export function ClientDrawer() {
             )}
           </section>
 
+          {/* A client with an open request has no «الاهتمامات» section at all (client 2026-11-30): their properties are
+              the request's offers, listed once under the request. */}
+          {!data.requests.some((x) => x.clientId === c.id && OPEN_REQ(x)) && (
           <section className="crm-card grid gap-2 p-3.5">
             <div className="flex items-center justify-between">
               <h3 className="text-[14.5px]">الاهتمامات</h3>
-              {/* No interest option for a client with a request (client 2026-11-11): their properties are offers, from «تحديث». */}
-              {!data.requests.some((x) => x.clientId === c.id && OPEN_REQ(x)) && (
-                <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "interest", clientId: c.id })}>+ اهتمام بعقار</button>
-              )}
+              <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "interest", clientId: c.id })}>+ اهتمام بعقار</button>
             </div>
             {(c.interests || []).length > 0 && (
               <div className="overflow-hidden rounded-xl border border-[var(--crm-line)]">{c.interests!.map((x) => <InterestRow key={x.id} c={c} x={x} showClient={false} />)}</div>
             )}
-            {/* Interests on the client's open request are kept as offers «مهتم»; shown here too (client 2026-11-09). */}
-            {reqInterestOffers(data, c.id).length > 0 && (
-              <div className="overflow-hidden rounded-xl border border-[var(--crm-line)]">{reqInterestOffers(data, c.id).map((p) => <ProposalRow key={p.id} p={p} showClient={false} />)}</div>
-            )}
           </section>
+          )}
 
           {tasks.length > 0 && (
             <section className="crm-card grid gap-2 p-3.5">
