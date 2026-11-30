@@ -3,7 +3,7 @@
 /**
  * Sends the automatic offer follow-up (lib/crm/auto-follow.ts) from staff browsers: one message per session every
  * 75 s, 10:00–21:00. An employee's session sends for their own clients from their own linked number; a manager's
- * session sends for everyone, from the employee's number when it is linked and open, else the chosen company number.
+ * session sends for everyone, always from the client's employee's own number (never a company number).
  * Each offer is claimed in a transaction first; if the send fails the claim is released so it is tried again.
  */
 import { useEffect, useRef } from "react";
@@ -43,9 +43,10 @@ export function AutoFollowDispatcher() {
           const c = it.c, title = it.title;
           const jid = c.phone ? toJid(c.phone) : null;
           if (!jid) continue;
-          const own = open.find((s) => s.ownerUid && s.ownerUid === c.assignee);
-          const src = own || (d.isMgr && cfg.source ? open.find((s) => s.id === cfg.source) : undefined);
-          if (!src) continue; // no usable number from this session; another session (or later) will send it
+          // Only the client's own employee's number (client 2026-11-30: «لا يرسل الشركة، كل موظف يرسل لعميله فقط»).
+          // Not linked or not open: nothing is sent, and it is tried again later.
+          const src = open.find((s) => s.ownerUid && s.ownerUid === c.assignee);
+          if (!src) continue;
           if (!(await claimFollow(it, d.uid))) continue;
           try {
             // The message carries the name of the client's employee, and goes from that employee's number when linked.
