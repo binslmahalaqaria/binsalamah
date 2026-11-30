@@ -26,8 +26,8 @@ export function NoFollowCheck({ value, onChange }: { value: boolean; onChange: (
 type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string };
 
 /** `sentAt`: when the offer was sent / the interest recorded. Before the feature was switched on nothing is sent, so no button. */
-/** `part`: "pill" = only the sent/skipped tag (beside the title), "button" = only «لا ترسل له», a text link at the end
- *  of the row's grey info line (client 2026-11-30: as a button it wrapped onto its own line). Omitted = both. */
+/** `part`: "pill" = only the sent/skipped tag (beside the title), "button" = only «لا ترسل له», on its own line above
+ *  the row's actions (client 2026-11-30). Omitted = both. */
 export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean; sentAt: string; part?: "pill" | "button" }) {
   const { data, settings, toast } = useCrm();
   const [busy, setBusy] = useState(false);
@@ -52,12 +52,9 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { tar
   const since = settings.autoFollow?.since;
   if (!waiting || !settings.autoFollow?.on || !since || sentAt < since) return null;
   return (
-    <>
-      {" · "}
-      <button type="button" disabled={busy} className="font-semibold text-[var(--crm-danger)] underline underline-offset-2"
-        onClick={(e) => { e.stopPropagation(); run(false); }}>
-        🚫 لا ترسل متابعة تلقائية
-      </button>
-    </>
+    <button type="button" disabled={busy} className="crm-btn sm"
+      onClick={(e) => { e.stopPropagation(); run(false); }}>
+      🚫 لا ترسل متابعة تلقائية
+    </button>
   );
 }

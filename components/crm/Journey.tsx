@@ -62,7 +62,6 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           {data.isMgr && p.assignee ? " · العميل عند " + nameOf(data, p.assignee) : ""}
           {/* Who sent it, when that is someone other than the client's employee (client 2026-11-15). */}
           {data.isMgr && p.by && p.by !== p.assignee ? " · أرسله " + nameOf(data, p.by) : ""}
-          {!orphan && <AutoFollowTag part="button" {...followProps} />}
         </div>
       </div>
       {orphan ? (
@@ -70,6 +69,9 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           <button type="button" className="crm-btn sm danger" onClick={async () => { if (window.confirm("حذف هذا العرض؟ بياناته (العميل أو الطلب) محذوفة أصلاً.")) { await remove("proposals", p.id); toast("تم حذف العرض"); } }}>حذف العرض</button>
         </div>
       ) : (
+      <div className="grid justify-items-end gap-1.5">
+      {/* «لا ترسل متابعة» on its own line above the actions (client 2026-11-30: «زر فوق تم الزيارة عشان ما يصير فوضوي»). */}
+      <AutoFollowTag part="button" {...followProps} />
       <div className="flex flex-wrap items-center gap-1.5">
         {/* WhatsApp opens with the offer follow-up message ready (client 2026-11-18). */}
         {showClient && <ContactIcons phone={c?.phone} text={c && ["أُرسل", "بانتظار الرد", "مهتم"].includes(p.status) ? offerMessage(data, c, [pr?.title || p.propertyTitle || "العقار"]) : undefined} />}
@@ -89,6 +91,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           // For an offer or interest recorded by mistake (client 2026-11-09).
           { label: "🗑 حذف", onClick: async () => { if (window.confirm("حذف «" + (pr?.title || p.propertyTitle || "العرض") + "» من عروض العميل؟ ما يرجع بعد الحذف.")) { await remove("proposals", p.id); toast("تم الحذف"); } } },
         ]} />
+      </div>
       </div>
       )}
     </div>

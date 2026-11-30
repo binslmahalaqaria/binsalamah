@@ -171,9 +171,10 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
           {open && x.followUp && <> · المتابعة: <span className={x.followUp < t ? "font-semibold text-[var(--crm-danger)]" : x.followUp === t ? "font-semibold" : ""}>{relDay(x.followUp)}</span></>}
           {open && visit && <> · <span className="font-semibold text-[var(--crm-gold-ink)]">زيارة {fmtVisit(visit.at)}</span></>}
           {team && c.assignee ? " · " + nameOf(data, c.assignee) : ""}
-          <AutoFollowTag part="button" {...followProps} />
         </div>
       </div>
+      <div className="grid justify-items-end gap-1.5">
+      <AutoFollowTag part="button" {...followProps} />
       <div className="flex flex-wrap items-center gap-1.5">
         {/* The WhatsApp icon opens the app with the follow-up message ready. */}
         <ContactIcons phone={c.phone} text={open ? interestMessage(data, c, [x]) : undefined} />
@@ -188,6 +189,7 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
           // For an interest recorded by mistake (client 2026-11-09).
           { label: "🗑 حذف", onClick: async () => { if (window.confirm("حذف اهتمام «" + title + "»؟ ما يرجع بعد الحذف.")) { await removeInterest(c, x); toast("تم الحذف"); } } },
         ]} />
+      </div>
       </div>
     </div>
   );
