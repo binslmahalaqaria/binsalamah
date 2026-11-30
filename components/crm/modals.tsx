@@ -450,7 +450,12 @@ function OffersSentModal({ reqId }: { reqId: string }) {
             const typed = extras.filter((x) => x.title.trim());
             for (const id of pick) await reqSent(data, r.id, id);
             for (const x of typed) await recordUnlisted(data, r, x.title.trim(), x.details.trim() || null, "أُرسل");
-            if (!pick.length) await setReqStage(r.id, "أرسلنا خيارات", data);
+            if (!pick.length && typed.length && r.clientId) {
+              // Only unlisted properties: log the send and set the call in 3 days, as a listed one does (client 2026-11-30:
+              // «ارسلت له عرض ولا انكتب… ما تحدد له موعد متابعة»). advanceOnSend does not rewrite the client, so the log stays.
+              await advanceOnSend(r);
+              await applyUpdate(data, r.clientId, "تم إرسال التفاصيل", c?.noCall ? null : addDays(3), "أُرسل «" + typed.map((x) => x.title.trim()).join("»، «") + "»", null, { call: false, reqId: r.id });
+            } else if (!pick.length) await setReqStage(r.id, "أرسلنا خيارات", data);
             const n = pick.length + typed.length;
             toast("انتقل الطلب إلى: تم إرسال عروض" + (n ? " (" + n + " عرض)" : ""));
             closeModal();
