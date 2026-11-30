@@ -38,7 +38,7 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
         {images.map((src, k) => (
           // Plain <img>: offer photos are arbitrary external URLs (CLAUDE.md §12).
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={src + k} src={src} alt={k === i ? title : ""} aria-hidden={k !== i}
+          <img key={src + k} src={src} alt={title + (k ? " — صورة " + (k + 1) : "")} aria-hidden={k !== i} loading={k ? "lazy" : "eager"}
             className={"absolute inset-0 h-full w-full object-cover transition-opacity duration-500 " + (k === i ? "opacity-100" : "opacity-0")} />
         ))}
         <button type="button" aria-label="تكبير الصورة" onClick={(e) => { e.stopPropagation(); setOpen(true); }} className="absolute top-3 grid h-9 w-9 place-items-center rounded-full bg-white/85 text-lg text-navy shadow hover:bg-white ltr:right-3 rtl:left-3">⤢</button>
@@ -56,7 +56,7 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
             <button key={src + k} type="button" onClick={() => setI(k)} aria-label={String(k + 1)}
               className={"aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-xl ring-2 transition sm:w-28 " + (k === i ? "ring-gold" : "ring-transparent opacity-70 hover:opacity-100")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-full w-full object-cover" />
+              <img src={src} alt={title + " — صورة " + (k + 1)} loading="lazy" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>

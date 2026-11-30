@@ -4,7 +4,8 @@ import { LegalPage } from "@/components/site/LegalPage";
 import { PRIVACY } from "@/lib/legal";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: PRIVACY[(await getLocale()) === "ar" ? "ar" : "en"].title };
+  const l = (await getLocale()) === "ar" ? "ar" : "en";
+  return { title: PRIVACY[l].title, alternates: { canonical: `/${l}/privacy`, languages: { ar: "/ar/privacy", en: "/en/privacy" } } };
 }
 
 export default async function Page() {

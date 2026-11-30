@@ -4,7 +4,8 @@ import { LegalPage } from "@/components/site/LegalPage";
 import { TERMS } from "@/lib/legal";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: TERMS[(await getLocale()) === "ar" ? "ar" : "en"].title };
+  const l = (await getLocale()) === "ar" ? "ar" : "en";
+  return { title: TERMS[l].title, alternates: { canonical: `/${l}/terms`, languages: { ar: "/ar/terms", en: "/en/terms" } } };
 }
 
 export default async function Page() {
