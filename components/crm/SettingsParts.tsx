@@ -311,7 +311,27 @@ export function AutoFollowCard() {
   return (
     <Card title="متابعة العروض تلقائياً بالواتساب"
       hint="بعد عدد الأيام المحدد من إرسال عقار للعميل (عرض على طلبه، أو اهتمام لعميل بدون طلب)، إذا ما تغيّرت حالته ولا انحجزت زيارة، يرسل له النظام رسالة المتابعة مرة وحدة باسم الموظف المسؤول عنه ومن رقمه هو فقط (ما ينرسل من رقم الشركة)، ويسجّلها في ملف العميل ويحط له اتصال بعد يومين، ويظهر على العرض «📨 متابعة تلقائية».">
-      <label className="crm-check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>تفعيل المتابعة التلقائية</span></label>
+      {/* Saved state, unmistakable (client 2026-11-30: «كيف اعرف انها مفعلة… خله اوضح»). The button saves at once. */}
+      <div className={"flex flex-wrap items-center gap-3 rounded-xl border-2 p-3 " + (cur.on ? "border-[#1f9d55] bg-[#e8f7ee]" : "border-[var(--crm-line)] bg-[var(--crm-bg-2,#f4f4f4)]")}>
+        <div className="grid flex-1 gap-0.5">
+          <div className={"text-[16px] font-bold " + (cur.on ? "text-[#1f7a43]" : "text-[var(--crm-ink-2)]")}>
+            {cur.on ? "✅ المتابعة التلقائية مفعّلة" : "⏸ المتابعة التلقائية متوقفة"}
+          </div>
+          <div className="text-[12.5px] text-[var(--crm-ink-3)]">
+            {cur.on
+              ? "تنرسل " + (cur.minutes ? (cur.minutes === 60 ? "بعد ساعة" : "بعد " + cur.minutes + " دقيقة") + " (وقت تجربة)" : "بعد " + cur.days + " أيام") + " من إرسال العرض" + (cur.since ? " · من " + new Date(cur.since).toLocaleDateString("ar-SA-u-nu-latn", { day: "numeric", month: "long" }) : "")
+              : "ما ينرسل شي للعملاء الحين"}
+          </div>
+        </div>
+        <button type="button" className={"crm-btn " + (cur.on ? "ghost" : "primary")} onClick={async () => {
+          assertWritable();
+          const next = !cur.on;
+          if (!next && !confirm("توقف المتابعة التلقائية؟")) return;
+          setOn(next);
+          await setDoc(doc(db, "crm", "settings"), { autoFollow: { on: next, since: next ? nowStamp() : null } }, { merge: true });
+          toast(next ? "✅ تم التفعيل — تبدأ مع العروض اللي تنرسل من الحين" : "⏸ تم الإيقاف");
+        }}>{cur.on ? "⏸ إيقاف" : "▶ تفعيل الحين"}</button>
+      </div>
       <div className="crm-field max-w-xs"><label htmlFor="af-days">بعد كم يوم من إرسال العرض</label>
         <select id="af-days" value={days} onChange={(e) => setDays(e.target.value)}>
           <optgroup label="للتجربة">
@@ -354,8 +374,8 @@ export function AutoFollowCard() {
         // «since» is set when it is switched on, so offers sent before that are never messaged in one burst.
         const since = on ? (cur.on && cur.since ? cur.since : nowStamp()) : null;
         await setDoc(doc(db, "crm", "settings"), { autoFollow: { on, days: days.startsWith("m") ? cur.days || 3 : Number(days) || 3, minutes: days.startsWith("m") ? Number(days.slice(1)) : null, numbers: Object.fromEntries(Object.entries(numbers).filter(([, v]) => v)), text: text.trim(), source: null, since } }, { merge: true });
-        toast(on ? "تم التفعيل — تبدأ مع العروض اللي تنرسل من الحين" : "تم الحفظ");
-      }}>حفظ</button></div>
+        toast("تم حفظ الإعدادات");
+      }}>حفظ الإعدادات</button></div>
       <p className="crm-hint m-0">
         تنرسل من 10 الصبح إلى 9 الليل، رسالة كل دقيقة تقريباً، لما يكون أحد من الفريق فاتح النظام. العروض اللي انرسلت قبل التفعيل ما يرسل لها
         {waiting ? ` (حالياً ${waiting} عرض بانتظار الرد قبل التفعيل)` : ""}.
