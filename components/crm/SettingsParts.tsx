@@ -310,7 +310,7 @@ export function AutoFollowCard() {
   const waiting = data.proposals.filter((p) => ["أُرسل", "بانتظار الرد"].includes(p.status) && !p.autoFollowAt).length;
   return (
     <Card title="متابعة العروض تلقائياً بالواتساب"
-      hint="بعد عدد الأيام المحدد من إرسال عقار للعميل، إذا ما تغيّرت حالته (ما قال مهتم أو غير مناسب ولا انحجزت زيارة)، يرسل له النظام رسالة المتابعة مرة وحدة، ويسجّلها في ملف العميل ويحط له اتصال بعد يومين.">
+      hint="بعد عدد الأيام المحدد من إرسال عقار للعميل (عرض على طلبه، أو اهتمام لعميل بدون طلب)، إذا ما تغيّرت حالته ولا انحجزت زيارة، يرسل له النظام رسالة المتابعة مرة وحدة باسم الموظف المسؤول عنه ومن رقمه، ويسجّلها في ملف العميل ويحط له اتصال بعد يومين، ويظهر على العرض «📨 متابعة تلقائية».">
       <label className="crm-check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>تفعيل المتابعة التلقائية</span></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="crm-field"><label htmlFor="af-days">بعد كم يوم من إرسال العرض</label>

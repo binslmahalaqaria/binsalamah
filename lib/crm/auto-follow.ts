@@ -7,9 +7,9 @@
  */
 import { doc, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { nameOf, type CrmData } from "./logic";
+import { nameOf, propById, type CrmData } from "./logic";
 import { addDays, nowStamp } from "./util";
-import type { AutoFollow, Client, Proposal } from "./types";
+import type { AutoFollow, Client, Interest, Proposal } from "./types";
 
 export const AUTO_FOLLOW_DEFAULT: AutoFollow = {
   on: false, days: 3, source: null, since: null,
@@ -30,29 +30,58 @@ export function fillFollow(text: string, d: CrmData, c: Client, title: string, s
     .replace(/[ \t]{2,}/g, " ").replace(/ +([،,.!؟🌷])/g, " $1").replace(/الله +🌷/, "الله 🌷").trim();
 }
 
-/** Offers due for the automatic message, oldest first. */
-export function dueFollows(d: CrmData, cfg: AutoFollow, mine: (p: Proposal) => boolean) {
+/**
+ * What gets the automatic message (client 2026-11-30: «في اي عرض ينرسل عنده طلب او اهتمام بدون طلب»):
+ * an offer on a request, or an interest of a client without a request (not ad leads, which are not offers).
+ */
+export type FollowItem =
+  | { kind: "offer"; c: Client; p: Proposal; at: string; title: string }
+  | { kind: "interest"; c: Client; x: Interest; at: string; title: string };
+
+const OPEN_VISIT = ["مجدولة", "مؤجلة"];
+
+/** Items due for the automatic message, oldest first. `mine` keeps an employee's session to their own clients. */
+export function dueFollows(d: CrmData, cfg: AutoFollow, mine: (c: Client) => boolean): FollowItem[] {
   if (!cfg.on || !cfg.since) return [];
-  const cut = new Date(Date.now() - (cfg.days || 3) * 864e5).toISOString();
-  return d.proposals
-    .filter((p) => ["أُرسل", "بانتظار الرد"].includes(p.status) && !p.autoFollowAt && p.sentAt >= cfg.since! && p.sentAt <= cut && mine(p))
-    .filter((p) => {
-      const c = d.clients.find((x) => x.id === p.clientId);
-      const r = d.requests.find((x) => x.id === p.requestId);
-      if (!c?.phone || !r || ["تم البيع", "ملغي"].includes(r.status) || c.status === "غير مهتم") return false;
-      // A visit already booked for this property: the follow-up is the visit itself.
-      return !d.viewings.some((v) => v.requestId === p.requestId && (v.propertyId || "") === (p.propertyId || "") && ["مجدولة", "مؤجلة"].includes(v.status));
-    })
-    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+  const since = cfg.since, cut = new Date(Date.now() - (cfg.days || 3) * 864e5).toISOString();
+  const okClient = (c: Client | undefined): c is Client => !!c?.phone && c.status !== "غير مهتم" && mine(c);
+  const out: FollowItem[] = [];
+  for (const p of d.proposals) {
+    if (!["أُرسل", "بانتظار الرد"].includes(p.status) || p.autoFollowAt || p.sentAt < since || p.sentAt > cut) continue;
+    const c = d.clients.find((x) => x.id === p.clientId), r = d.requests.find((x) => x.id === p.requestId);
+    if (!okClient(c) || !r || ["تم البيع", "ملغي"].includes(r.status)) continue;
+    // A visit already booked for this property: the follow-up is the visit itself.
+    if (d.viewings.some((v) => v.requestId === p.requestId && (v.propertyId || "") === (p.propertyId || "") && OPEN_VISIT.includes(v.status))) continue;
+    out.push({ kind: "offer", c, p, at: p.sentAt, title: propById(d, p.propertyId)?.title || p.propertyTitle || "العقار" });
+  }
+  for (const c of d.clients) {
+    if (!okClient(c) || !(c.interests || []).length) continue;
+    for (const x of c.interests || []) {
+      // Still waiting (nothing recorded on it yet), not from an ad, not turned into a request.
+      if (x.status !== "متابعة" || x.origin || x.requestId || x.autoFollowAt || (x.history || []).length || x.at < since || x.at > cut) continue;
+      if (d.viewings.some((v) => v.clientId === c.id && v.interestId === x.id && OPEN_VISIT.includes(v.status))) continue;
+      out.push({ kind: "interest", c, x, at: x.at, title: propById(d, x.propertyId)?.title || x.propertyTitle || "العقار" });
+    }
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** Marks the offer as followed up; false when another session already did. */
-export async function claimFollow(p: Proposal, by: string | null) {
+/** Marks the item as followed up (or releases it with `undo`); false when another session already did. */
+export async function claimFollow(it: FollowItem, by: string | null, undo = false) {
   return runTransaction(db, async (tx) => {
-    const ref = doc(db, "proposals", p.id);
+    if (it.kind === "offer") {
+      const ref = doc(db, "proposals", it.p.id);
+      const s = await tx.get(ref);
+      if (!s.exists() || (!undo && s.data().autoFollowAt)) return false;
+      tx.update(ref, undo ? { autoFollowAt: null, autoFollowBy: null } : { autoFollowAt: nowStamp(), autoFollowBy: by, updatedAt: nowStamp() });
+      return true;
+    }
+    const ref = doc(db, "clients", it.c.id);
     const s = await tx.get(ref);
-    if (!s.exists() || s.data().autoFollowAt) return false;
-    tx.update(ref, { autoFollowAt: nowStamp(), autoFollowBy: by, updatedAt: nowStamp() });
+    const list = (s.data()?.interests || []) as Interest[];
+    const cur = list.find((i) => i.id === it.x.id);
+    if (!cur || (!undo && cur.autoFollowAt)) return false;
+    tx.update(ref, { interests: list.map((i) => (i.id === it.x.id ? { ...i, autoFollowAt: undo ? null : nowStamp() } : i)) });
     return true;
   });
 }
@@ -60,6 +89,6 @@ export async function claimFollow(p: Proposal, by: string | null) {
 /** After sending: a line in the client's log and a call two days later (unless one is already set sooner). */
 export function followLogPatch(c: Client, title: string, uid: string | null) {
   const at = nowStamp(), next = addDays(2);
-  const log = [{ at, byId: uid, type: AUTO_LOG, text: "رسالة متابعة تلقائية عن «" + title + "» بعد إرسال العرض", call: false }, ...(c.log || [])].slice(0, 80);
+  const log = [{ at, byId: uid, type: AUTO_LOG, text: "رسالة متابعة تلقائية عن «" + title + "»", call: false }, ...(c.log || [])].slice(0, 80);
   return { log, ...(c.noCall || (c.nextCall && c.nextCall <= next) ? {} : { nextCall: next }), updatedAt: at };
 }

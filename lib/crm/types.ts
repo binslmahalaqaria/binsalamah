@@ -33,6 +33,8 @@ export interface Interest {
   history?: { at: string; by: string | null; result: string; note?: string | null }[];
   /** Came from a social ad lead form («سناب»/«تيك توك»; client 2026-11-14): listed in «اهتمامات الإعلان», not الاهتمامات. */
   origin?: string | null;
+  /** When the automatic follow-up message went out (client 2026-11-30). */
+  autoFollowAt?: string | null;
 }
 
 export interface Client {

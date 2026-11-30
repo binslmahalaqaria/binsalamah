@@ -155,6 +155,7 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
           {showClient && <PhoneTag phone={c.phone} name={c.name} />}
           {showClient && <TempPill t={c.temp} />}
           {!x.propertyId && <Pill tone="muted">غير مضاف</Pill>}
+          {x.autoFollowAt && <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(x.autoFollowAt.slice(0, 10))}</Pill>}
           <Pill tone={x.status === "ممتاز" ? "ok" : x.status === "غير مهتم" ? "muted" : x.status === "حُوّل لطلب" ? "ok" : "warm"}>{x.status}</Pill>
         </div>
         {showClient && <div className="truncate text-[13px] text-[var(--crm-ink-2)]">مهتم في: {title}{x.unit ? " · " + x.unit : ""}</div>}

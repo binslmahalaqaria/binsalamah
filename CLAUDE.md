@@ -419,6 +419,13 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-30** — **Automatic follow-up also on interests without a request; tag on the row.** Client: «ابيها في اي عرض ينرسل عنده طلب او اهتمام بدون طلب + ابي كل موظف يظهر باسمه الرسالة».
+  - `dueFollows` now returns `FollowItem`s:
+    - offers on a request, as before;
+    - interests of clients without a request: status «متابعة», nothing recorded on them yet, not from an ad, not turned into a request, no open visit, and dated after `since`.
+  - `claimFollow` claims (or with `undo` releases) a proposal, or the interest inside the client doc, in a transaction. Interests gain `autoFollowAt`.
+  - Offer and interest rows show «📨 متابعة تلقائية <day>». The client log keeps «متابعة تلقائية».
+  - «{الموظف}» is the client's employee (`c.assignee`), and the message goes from that employee's linked number when it is linked.
 - **2026-11-30** — **Automatic WhatsApp follow-up on sent offers.** Client: «بعد 3 ايام يرسل للعميل عن انطباعه على الفيلا وهل تمت الزيارة… نبي نفعلها ونقدر نتحكم بالرسالة».
   - **Settings:** الإعدادات → «متابعة العروض» (owner), `AutoFollowCard` in `components/crm/SettingsParts.tsx`. It sets on/off, the days after sending (default 3), the message with «{الاسم}» («أستاذ محمد»), «{العقار}» and «{الموظف}», and the company number to fall back on. A live preview is shown. Saved as `crm/settings.autoFollow` (`AutoFollow` in `lib/crm/types.ts`). `since` is set when it is switched on, so offers sent before that are never messaged.
   - **Engine** — `lib/crm/auto-follow.ts` + `components/crm/AutoFollowDispatcher.tsx`, mounted in the CRM shell:

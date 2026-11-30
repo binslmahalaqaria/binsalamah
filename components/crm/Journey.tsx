@@ -46,6 +46,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           {showClient && <PhoneTag phone={c?.phone} name={c?.name} />}
           <span className="text-[13.5px]">{pr?.ref ? "#" + pr.ref + " " : ""}{pr?.title || p.propertyTitle || "عقار محذوف"}{p.unit ? " — " + p.unit : ""}</span>
           {!p.propertyId && <Pill tone="muted">غير مضاف</Pill>}
+          {p.autoFollowAt && <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(p.autoFollowAt.slice(0, 10))}</Pill>}
           <Pill tone={PROP_TONE[p.status]}>{p.status}</Pill>
           {orphan && <Pill tone="hot">{c ? "الطلب محذوف" : "العميل محذوف"}</Pill>}
         </div>

@@ -9,7 +9,7 @@
 import { useEffect, useRef } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { write } from "@/lib/crm/actions";
-import { propById } from "@/lib/crm/logic";
+
 import { isPreview } from "@/lib/crm/preview";
 import { waApi, type WaSource } from "@/lib/crm/wa";
 import { AUTO_FOLLOW_DEFAULT, claimFollow, dueFollows, fillFollow, followLogPatch, inSendingHours } from "@/lib/crm/auto-follow";
@@ -33,25 +33,25 @@ export function AutoFollowDispatcher() {
       const { data: d, settings: st } = ref.current;
       const cfg = { ...AUTO_FOLLOW_DEFAULT, ...(st.autoFollow || {}) };
       if (busy || !cfg.on || !d.uid || isPreview() || !inSendingHours()) return;
-      const due = dueFollows(d, cfg, (p) => d.isMgr || d.clients.find((c) => c.id === p.clientId)?.assignee === d.uid);
+      const due = dueFollows(d, cfg, (c) => d.isMgr || c.assignee === d.uid);
       if (!due.length) return;
       busy = true;
       try {
         const { sources } = await waApi<{ sources: WaSource[] }>("/api/sources");
         const open = sources.filter((s) => s.status === "open");
-        for (const p of due.slice(0, 5)) {
-          const c = d.clients.find((x) => x.id === p.clientId);
-          const jid = c?.phone ? toJid(c.phone) : null;
-          if (!c || !jid) continue;
+        for (const it of due.slice(0, 5)) {
+          const c = it.c, title = it.title;
+          const jid = c.phone ? toJid(c.phone) : null;
+          if (!jid) continue;
           const own = open.find((s) => s.ownerUid && s.ownerUid === c.assignee);
           const src = own || (d.isMgr && cfg.source ? open.find((s) => s.id === cfg.source) : undefined);
           if (!src) continue; // no usable number from this session; another session (or later) will send it
-          if (!(await claimFollow(p, d.uid))) continue;
-          const title = propById(d, p.propertyId)?.title || p.propertyTitle || "العقار";
+          if (!(await claimFollow(it, d.uid))) continue;
           try {
+            // The message carries the name of the client's employee, and goes from that employee's number when linked.
             await waApi("/api/send", { source: src.id, jid, text: fillFollow(cfg.text, d, c, title, c.assignee || d.uid) });
           } catch {
-            await write("proposals", p.id, { autoFollowAt: null, autoFollowBy: null }, "update").catch(() => {});
+            await claimFollow(it, d.uid, true).catch(() => {});
             continue;
           }
           await write("clients", c.id, followLogPatch(c, title, d.uid), "update").catch(() => {});
