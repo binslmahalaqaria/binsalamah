@@ -13,7 +13,7 @@ import {
   BUYER_TYPES, CSTATUS, DISTRICTS, FACING, FLOORS, OWNERK, PAY, PRIO, PSTATUS, REQ, SOLD_ST, TEMPS, TO_CONTACT, lbl } from "@/lib/crm/constants";
 import {
   allDistricts, clientById, members, nameOf, OPEN_REQ, propSummary, unitsOf, visibleClients, type CrmData, can } from "@/lib/crm/logic";
-import { toggleTask, assignClient, interestsToOffers, createClient, setPropRef, deleteClient, isPhoneTaken, nextAssignee, PHONE_TAKEN, releaseUnit, remove, updateClient, write, writeProperty } from "@/lib/crm/actions";
+import { toggleTask, assignClient, interestsToOffers, createClient, setPropRef, deleteClient, isBadPhone, isPhoneTaken, nextAssignee, PHONE_TAKEN, releaseUnit, remove, updateClient, write, writeProperty } from "@/lib/crm/actions";
 import type { Client, Property, Request, Task, Unit } from "@/lib/crm/types";
 import { fmtStamp, normPhone, nowStamp, num, phoneProblem, splitList, today } from "@/lib/crm/util";
 import {
@@ -151,7 +151,7 @@ export function ClientForm({ id }: { id?: string }) {
         openModal({ kind: "request", preset: { clientId: nid, assignee: body.assignee || data.uid, source: body.source || null, _clientName: body.name } });
       }
     } catch (e) {
-      toast(isPhoneTaken(e) ? takenMsg(data, f.phone, rec?.id) : "تعذّر الحفظ");
+      toast(isBadPhone(e) ? e.message : isPhoneTaken(e) ? takenMsg(data, f.phone, rec?.id) : "تعذّر الحفظ");
     } finally {
       setBusy(false);
     }
@@ -339,7 +339,7 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
       closeModal();
       if (closeTo && reqId) openModal({ kind: "close", reqId, to: closeTo });
     } catch (e) {
-      toast(isPhoneTaken(e) ? takenMsg(data, f.newPhone) : "تعذّر الحفظ، يرجى المحاولة مجدداً");
+      toast(isBadPhone(e) ? e.message : isPhoneTaken(e) ? takenMsg(data, f.newPhone) : "تعذّر الحفظ، يرجى المحاولة مجدداً");
     } finally {
       setBusy(false);
     }

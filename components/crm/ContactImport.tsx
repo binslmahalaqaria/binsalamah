@@ -17,7 +17,7 @@ import { useCrm } from "@/lib/crm/store";
 import { TO_CONTACT } from "@/lib/crm/constants";
 import { members, nameOf } from "@/lib/crm/logic";
 import { assertWritable } from "@/lib/crm/preview";
-import { normPhone, nowStamp, num } from "@/lib/crm/util";
+import { normPhone, nowStamp, num, phoneProblem } from "@/lib/crm/util";
 import { Pill } from "./ui";
 
 /** One client to add, before checks. */
@@ -82,7 +82,7 @@ function check(list: Incoming[], taken: Set<string>) {
   for (const r of list) {
     const key = normPhone(r.phone);
     // Saudi numbers must come out as 9665 + 8 digits; anything else with +966 is a typo.
-    if (!key || (key.startsWith("966") && !/^9665\d{8}$/.test(key))) { if (r.phone || r.name) bad++; continue; }
+    if (!key || phoneProblem(r.phone)) { if (r.phone || r.name) bad++; continue; }
     if (taken.has(key)) { dupSys++; continue; }
     if (seen.has(key)) { dupList++; continue; }
     seen.add(key);
@@ -110,7 +110,7 @@ export function ContactImport({ onClose }: { onClose: () => void }) {
   const rowState = (r: Incoming) => {
     if (!r.phone.trim()) return "";
     const key = normPhone(r.phone);
-    if (!key || (key.startsWith("966") && !/^9665\d{8}$/.test(key))) return "رقم غير صحيح";
+    if (!key || phoneProblem(r.phone)) return "رقم غير صحيح";
     if (taken.has(key)) return "مسجّل في النظام";
     if (manual.filter((x) => normPhone(x.phone) === key).length > 1) return "مكرّر";
     return "ok";

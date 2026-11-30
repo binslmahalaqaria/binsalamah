@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { clientById, nameOf, OPEN_REQ, propById, unitsOf, visibleClients, workClients, type CrmData } from "@/lib/crm/logic";
-import { addInterests, postponeInterest, quickInterestVisit, setProposalFollowUp, interestsToOffers, createClient, followInterest, isPhoneTaken, removeInterest, type InterestItem as NewInterest, type InterestResult } from "@/lib/crm/actions";
+import { addInterests, postponeInterest, quickInterestVisit, setProposalFollowUp, interestsToOffers, createClient, followInterest, isBadPhone, isPhoneTaken, removeInterest, type InterestItem as NewInterest, type InterestResult } from "@/lib/crm/actions";
 import type { Client, Interest, Proposal } from "@/lib/crm/types";
 import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, phoneProblem, relDay, splitList, today } from "@/lib/crm/util";
 import { ConfirmButton, ContactIcons, Field, Kebab, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
@@ -294,7 +294,7 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
       toast((items.length > 1 ? "سُجّلت " + items.length + " اهتمامات" : "سُجّل الاهتمام") + " — المتابعة " + relDay(followUp));
       closeModal();
     } catch (e) {
-      toast(isPhoneTaken(e) ? takenMsg(data, phone) : "تعذّر الحفظ");
+      toast(isBadPhone(e) ? e.message : isPhoneTaken(e) ? takenMsg(data, phone) : "تعذّر الحفظ");
     } finally {
       setBusy(false);
     }

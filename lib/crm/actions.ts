@@ -17,7 +17,7 @@ import {
 } from "./logic";
 import type { AttendanceDay, Client, Interest, LogEntry, Property, Proposal, Request, Unit, Viewing } from "./types";
 import { pushPropertyToOffers } from "./web-sync";
-import { addDays, dayDiff, enDigits, fmtVisit, localDay, moneyFull, normPhone, nowStamp, num, today } from "./util";
+import { addDays, dayDiff, enDigits, fmtVisit, localDay, moneyFull, normPhone, nowStamp, num, phoneProblem, today } from "./util";
 
 const LOG_MAX = 80;
 // Drops undefined; every text saved keeps English digits only (client 2026-11-10).
@@ -58,9 +58,15 @@ export function releasePhone(w: Writer, phone: string | null | undefined) {
 export const isPhoneTaken = (e: unknown) => (e as { code?: string })?.code === "permission-denied";
 export const PHONE_TAKEN = "ترا الرقم هذا موجود — سُجّل لعميل آخر قبل لحظات. ابحث عنه في العملاء.";
 
+/** A wrong number never reaches the database (client 2026-11-30: «النظام خله ما يقبل اي رقم غلط»). */
+export class BadPhoneError extends Error {}
+export const isBadPhone = (e: unknown): e is BadPhoneError => e instanceof BadPhoneError;
+const checkPhone = (p: string | null | undefined) => { if (p && String(p).trim()) { const bad = phoneProblem(p); if (bad) throw new BadPhoneError(bad); } };
+
 /** Creates a client and reserves its phone number in one batch. */
 export async function createClient(data: { phone?: string | null } & Record<string, unknown>) {
   assertWritable();
+  checkPhone(data.phone);
   const ref = doc(collection(db, "clients"));
   const b = writeBatch(db);
   b.set(ref, clean(data));
@@ -73,6 +79,7 @@ export async function updateClient(c: Client, patch: { phone?: string | null } &
   assertWritable();
   const changed = patch.phone !== undefined && normPhone(patch.phone) !== normPhone(c.phone);
   if (!changed) return write("clients", c.id, patch, "update");
+  checkPhone(patch.phone);
   const b = writeBatch(db);
   b.update(doc(db, "clients", c.id), clean(patch) as Record<string, unknown>);
   claimPhone(b, patch.phone, c.id);

@@ -15,7 +15,7 @@ import { can, matchesForReq, members, nameOf, OPEN_REQ, propPrice, reqsOf, visib
 import { auth } from "@/lib/firebase";
 import type { Client } from "@/lib/crm/types";
 import { normPhone, nowStamp, waLink } from "@/lib/crm/util";
-import { createClient, isPhoneTaken, PHONE_TAKEN } from "@/lib/crm/actions";
+import { createClient, isBadPhone, isPhoneTaken, PHONE_TAKEN } from "@/lib/crm/actions";
 import { TO_CONTACT } from "@/lib/crm/constants";
 import {
   localPhone, seesAllOf, waApi as api, waTime as timeOf, WA_LABEL_COLORS, WA_STATUS_AR,
@@ -590,7 +590,7 @@ function WhatsAppInbox() {
                             log: [], createdAt: nowStamp(), updatedAt: nowStamp(),
                           });
                           toast("تم تسجيل الرقم في «الأرقام»");
-                        } catch (e) { toast(isPhoneTaken(e) ? PHONE_TAKEN : "تعذّر تسجيل الرقم"); }
+                        } catch (e) { toast(isBadPhone(e) ? e.message : isPhoneTaken(e) ? PHONE_TAKEN : "تعذّر تسجيل الرقم"); }
                       }}>
                       📥 إضافة رقم
                     </button>
