@@ -45,7 +45,8 @@ export function AutoFollowDispatcher() {
           if (!jid) continue;
           // Only the client's own employee's number (client 2026-11-30: «لا يرسل الشركة، كل موظف يرسل لعميله فقط»).
           // Not linked or not open: nothing is sent, and it is tried again later.
-          const src = open.find((s) => s.ownerUid && s.ownerUid === c.assignee);
+          const pick = c.assignee ? cfg.numbers?.[c.assignee] : undefined;
+          const src = (pick ? open.find((s) => s.id === pick) : undefined) || open.find((s) => s.ownerUid && s.ownerUid === c.assignee);
           if (!src) continue;
           if (!(await claimFollow(it, d.uid))) continue;
           try {

@@ -21,7 +21,7 @@ import { ZatcaLink } from "@/components/crm/ZatcaLink";
 import { SiteSwitch } from "@/components/crm/SiteSwitch";
 
 export default function SetupPage() {
-  const { data, loaded } = useCrm();
+  const { data, loaded, settings } = useCrm();
   const [tab, setTab] = useState("lists");
   if (!loaded) return <Empty>جارٍ تحميل البيانات…</Empty>;
   if (!data.isMgr) return <Empty>هذه الصفحة مخصصة للمالك ومدير المبيعات.</Empty>;
@@ -47,7 +47,7 @@ export default function SetupPage() {
       {tab === "assign" && <div className="grid max-w-2xl gap-3"><AutoAssign /><NumberFeedCard /></div>}
       {tab === "perms" && data.isAdmin && <PermsEditor />}
       {tab === "escalate" && data.isAdmin && <div className="max-w-2xl"><Escalation /></div>}
-      {tab === "follow" && data.isAdmin && <div className="max-w-2xl"><AutoFollowCard /></div>}
+      {tab === "follow" && data.isAdmin && <div className="max-w-2xl"><AutoFollowCard key={JSON.stringify(settings.autoFollow || null)} /></div>}
       {tab === "tools" && data.isAdmin && (
         <div className="grid max-w-2xl gap-3">
           <div className="crm-card flex flex-wrap items-center gap-2 p-4">

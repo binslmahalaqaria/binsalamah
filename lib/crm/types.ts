@@ -319,6 +319,8 @@ export interface AutoFollow {
   days: number;
   /** Wait in minutes instead of days (for a quick test, client 2026-11-30); null = use `days`. */
   minutes?: number | null;
+  /** Each employee's sending number (staff uid → WhatsApp source id), e.g. a company number one employee uses. */
+  numbers?: Record<string, string> | null;
   /** Message with «{الاسم}», «{العقار}», «{الموظف}». */
   text: string;
   /** Company number used when the client's employee has no linked number; null = only the employee's number. */

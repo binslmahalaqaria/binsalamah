@@ -301,6 +301,7 @@ export function AutoFollowCard() {
   const cur = { ...AUTO_FOLLOW_DEFAULT, ...(settings.autoFollow || {}) };
   const [on, setOn] = useState(cur.on);
   const [days, setDays] = useState(cur.minutes ? "m" + cur.minutes : String(cur.days));
+  const [numbers, setNumbers] = useState<Record<string, string>>(cur.numbers || {});
   const [text, setText] = useState(cur.text);
   const [sources, setSources] = useState<WaSource[] | null>(null);
   useEffect(() => { waApi<{ sources: WaSource[] }>("/api/sources").then((r) => setSources(r.sources)).catch(() => setSources([])); }, []);
@@ -321,11 +322,23 @@ export function AutoFollowCard() {
           <optgroup label="الأيام">{[1, 2, 3, 4, 5, 7, 10].map((n) => <option key={n} value={n}>{n === 1 ? "يوم" : n === 2 ? "يومين" : n + " أيام"}</option>)}</optgroup>
         </select>
         {days.startsWith("m") && <span className="crm-hint text-[var(--crm-warn)]">وقت تجربة — رجّعه لعدد الأيام بعد ما تخلص التجربة.</span>}</div>
-      {sources && (() => {
-        const linked = new Set(sources.filter((s) => s.ownerUid).map((s) => s.ownerUid));
-        const missing = members(data).filter((id) => !linked.has(id) && data.clients.some((c) => c.assignee === id));
-        return missing.length ? <p className="crm-hint m-0">⚠️ ما عندهم رقم مربوط، فما ينرسل لعملائهم: {missing.map((id) => nameOf(data, id)).join("، ")}. يربط كل واحد رقمه من قسم الواتساب.</p> : null;
-      })()}
+      {sources && (
+        <div className="grid gap-2">
+          <div className="text-[13px] font-semibold">رقم كل موظف (منه تطلع رسائل عملائه)</div>
+          {members(data).filter((id) => data.clients.some((c) => c.assignee === id)).map((id) => {
+            const own = sources.find((s) => s.ownerUid === id);
+            return (
+              <div key={id} className="grid grid-cols-[110px_1fr] items-center gap-2 text-[13px]">
+                <span>{nameOf(data, id)}</span>
+                <select value={numbers[id] || ""} onChange={(e) => setNumbers((n) => ({ ...n, [id]: e.target.value }))}>
+                  <option value="">{own ? "رقمه المربوط: " + own.label : "— ما عنده رقم (ما ينرسل لعملائه) —"}</option>
+                  {sources.filter((s) => s.id !== own?.id).map((s) => <option key={s.id} value={s.id}>{s.label}{s.status === "open" ? "" : " (غير متصل)"}</option>)}
+                </select>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="crm-field"><label htmlFor="af-text">نص الرسالة</label>
         <textarea id="af-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         <span className="crm-hint">«{"{الاسم}"}» يصير «أستاذ محمد» · «{"{العقار}"}» اسم العقار المرسل · «{"{الموظف}"}» الاسم الأول للموظف المسؤول.</span>
@@ -340,7 +353,7 @@ export function AutoFollowCard() {
         assertWritable();
         // «since» is set when it is switched on, so offers sent before that are never messaged in one burst.
         const since = on ? (cur.on && cur.since ? cur.since : nowStamp()) : null;
-        await setDoc(doc(db, "crm", "settings"), { autoFollow: { on, days: days.startsWith("m") ? cur.days || 3 : Number(days) || 3, minutes: days.startsWith("m") ? Number(days.slice(1)) : null, text: text.trim(), source: null, since } }, { merge: true });
+        await setDoc(doc(db, "crm", "settings"), { autoFollow: { on, days: days.startsWith("m") ? cur.days || 3 : Number(days) || 3, minutes: days.startsWith("m") ? Number(days.slice(1)) : null, numbers: Object.fromEntries(Object.entries(numbers).filter(([, v]) => v)), text: text.trim(), source: null, since } }, { merge: true });
         toast(on ? "تم التفعيل — تبدأ مع العروض اللي تنرسل من الحين" : "تم الحفظ");
       }}>حفظ</button></div>
       <p className="crm-hint m-0">
