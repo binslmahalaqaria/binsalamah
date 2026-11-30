@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { PROP_TONE, VIEW_TONE } from "@/lib/crm/constants";
 import { clientById, nameOf, propById } from "@/lib/crm/logic";
-import { clearNextCall, confirmVisit, postpone, remove, setProposalStatus } from "@/lib/crm/actions";
+import { clearNextCall, confirmVisit, postpone, quickOfferVisit, remove, setProposalStatus } from "@/lib/crm/actions";
 import type { Proposal, Viewing } from "@/lib/crm/types";
 import { ageDays, fmtVisit, money, relDay, today } from "@/lib/crm/util";
 import { ContactIcons, Kebab, PhoneTag, Pill } from "./ui";
@@ -30,6 +30,14 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
       toast(st === "غير مناسب" ? "سُجّل العرض غير مناسب" : "حالة العرض: " + st);
     } finally { setBusy(false); }
   };
+  // «تمت الزيارة» (client 2026-11-30): opens the visit result on the booked viewing, or records a visit now when
+  // the client went without an appointment. Not once the visit is already recorded.
+  const visitDone = async () => {
+    setBusy(true);
+    try { const id = await quickOfferVisit(data, p); if (id) openModal({ kind: "viewResult", viewingId: id }); }
+    finally { setBusy(false); }
+  };
+  const canVisit = ["أُرسل", "بانتظار الرد", "مهتم", "تم تحديد معاينة"].includes(p.status);
   return (
     <div className="crm-row grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 cursor-pointer" onClick={() => c && openClient(c.id, p.requestId)}>
@@ -66,6 +74,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
         {["أُرسل", "بانتظار الرد", "مهتم"].includes(p.status) && (
           <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "visit", reqId: p.requestId, propertyId: p.propertyId || undefined, propertyTitle: p.propertyId ? undefined : p.propertyTitle || undefined })}>حدد زيارة</button>
         )}
+        {canVisit && <button type="button" className="crm-btn sm" disabled={busy} onClick={visitDone}>✓ تمت الزيارة</button>}
         <Kebab items={[
           p.status === "أُرسل" ? { label: "شاهد العرض — بانتظار رده", onClick: () => set("بانتظار الرد") } : null,
           { label: "تسجيل رأي العميل", onClick: () => { const fb = window.prompt("رأي العميل في العرض", p.feedback || ""); if (fb != null) set(p.status, fb); } },

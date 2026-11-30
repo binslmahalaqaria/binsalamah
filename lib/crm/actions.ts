@@ -810,6 +810,23 @@ export async function scheduleViewing(d: CrmData, reqId: string, at: string, pro
   return true;
 }
 
+/**
+ * «تمت الزيارة» on an offer (client 2026-11-30): the open viewing booked for this request and property, or, when
+ * the client visited without one, a viewing recorded as of now. Returns its id so the result form can open.
+ */
+export async function quickOfferVisit(d: CrmData, p: Proposal) {
+  const pid = p.propertyId || null, t = pid ? null : p.propertyTitle || null;
+  const open = d.viewings.find((x) => x.requestId === p.requestId && (x.propertyId || null) === pid && (pid || (x.propertyTitle || null) === t) && ["مجدولة", "مؤجلة"].includes(x.status));
+  if (open) return open.id;
+  const r = d.requests.find((x) => x.id === p.requestId);
+  const n = new Date(), z = (k: number) => String(k).padStart(2, "0");
+  return write("viewings", null, {
+    requestId: p.requestId, clientId: p.clientId, propertyId: pid, propertyTitle: t, at: today() + "T" + z(n.getHours()) + ":" + z(n.getMinutes()),
+    status: "مجدولة", feedback: null, followUp: null, assignee: r?.assignee || clientById(d, p.clientId)?.assignee || d.uid || null, by: d.uid || null,
+    history: [ev(d, "مجدولة", "زيارة بدون موعد مسبق")], createdAt: nowStamp(), updatedAt: nowStamp(),
+  });
+}
+
 /** Postpones a viewing to a new time (status «مؤجلة»; still upcoming). */
 export async function postponeViewing(d: CrmData, v: Viewing, at: string, note: string) {
   await write("viewings", v.id, { at, status: "مؤجلة", history: [...(v.history || []), ev(d, "مؤجلة", note || "إلى " + fmtVisit(at))], updatedAt: nowStamp() }, "update");

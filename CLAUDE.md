@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-30** — **«✓ تمت الزيارة» on offers.** Client: «تمت الزيارة» should be next to recording the client's opinion of the property. Offer rows (`ProposalRow`, `components/crm/Journey.tsx`) in أُرسل / بانتظار الرد / مهتم / تم تحديد معاينة get «✓ تمت الزيارة». New `quickOfferVisit` (`lib/crm/actions.ts`) returns the open viewing booked for that request and property; when there is none (the client visited without one), it records a viewing as of now («زيارة بدون موعد مسبق»). Then the usual visit-result form opens, and its result updates the offer and the request as before.
 - **2026-11-29** — **Delete a finished campaign.** Client asked for a way to clear the campaign log. A campaign that is «انتهت» or «ملغاة» has «🗑 حذف» (after a confirm). The new route `POST /api/campaigns/:id/delete` (`wa-server/server.mjs`, managers only) removes it and its image and refuses a running or paused campaign (409).
 - **2026-11-29** — **Opening screen in the site's colours.** Client approved: the page is now charcoal (#333) with white text, matching the dark hero it fades into. The flipping box is translucent like the site's buttons. The underline is the site's grey (#b8b8b8, no gold anywhere on the site), and the mark is the white one.
 
