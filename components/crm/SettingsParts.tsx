@@ -341,7 +341,7 @@ export function AutoFollowCard() {
       )}
       <div className="crm-field"><label htmlFor="af-text">نص الرسالة</label>
         <textarea id="af-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
-        <span className="crm-hint">«{"{الاسم}"}» يصير «أستاذ محمد» · «{"{العقار}"}» اسم العقار المرسل · «{"{الموظف}"}» الاسم الأول للموظف المسؤول.</span>
+        <span className="crm-hint">«{"{العقار}"}» اسم العقار المرسل · «{"{الموظف}"}» الاسم الأول للموظف المسؤول. الرسالة بدون اسم العميل.</span>
         <button type="button" className="crm-btn ghost sm justify-self-start" onClick={() => setText(AUTO_FOLLOW_DEFAULT.text)}>إرجاع النص الافتراضي</button>
       </div>
       <div>

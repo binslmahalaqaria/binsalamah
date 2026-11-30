@@ -13,18 +13,20 @@ import type { AutoFollow, Client, Interest, Proposal } from "./types";
 
 export const AUTO_FOLLOW_DEFAULT: AutoFollow = {
   on: false, days: 3, source: null, since: null,
-  text: "السلام عليكم ورحمة الله، حيّاك الله {الاسم} 🌷\n\nمعك {الموظف} من بن سلمه العقارية.\nسبق وأرسلنا لك عرض {العقار}، وودنا نعرف انطباعك عنه: هل تمت الزيارة؟ هل ناسبك وحاب ننسّق لك موعد زيارة؟ أو حاب نشوف لك عقار آخر اذا العرض غير مناسب معك؟\n\nحاضرين لخدمتك طال عمرك.",
+  text: "السلام عليكم ورحمة الله، حيّاك الله 🌷\n\nمعك {الموظف} من بن سلمه العقارية.\nسبق وأرسلنا لك عرض {العقار}، وودنا نعرف انطباعك عنه: هل تمت الزيارة؟ هل ناسبك وحاب ننسّق لك موعد زيارة؟ أو حاب نشوف لك عقار آخر اذا العرض غير مناسب معك؟\n\nحاضرين لخدمتك طال عمرك.",
 };
 export const AUTO_LOG = "متابعة تلقائية";
 /** Sending hours (Riyadh, the browser's clock): 10:00–21:00. */
 export const inSendingHours = (d = new Date()) => d.getHours() >= 10 && d.getHours() < 21;
 
-/** «{الاسم}» → «أستاذ محمد» (nothing for a client saved under a number), «{العقار}», «{الموظف}» (first name). */
-export function fillFollow(text: string, d: CrmData, c: Client, title: string, staffId: string | null) {
-  const nameOnly = !c.name?.trim() || /^[\d\s+()-]+$/.test(c.name.trim());
+/**
+ * «{العقار}», «{الموظف}» (first name). No client name and no «أستاذ» (client 2026-11-30: many are saved as
+ * «غير متوفر»): a leftover «{الاسم}» (and an «أستاذ» before it) is simply removed.
+ */
+export function fillFollow(text: string, d: CrmData, _c: Client, title: string, staffId: string | null) {
   const staff = (nameOf(d, staffId) || "").trim().split(/\s+/)[0] || "فريق";
   return text
-    .split("{الاسم}").join(nameOnly ? "" : "أستاذ " + c.name.trim())
+    .replace(/(أستاذ\s*)?\{الاسم\}/g, "")
     .split("{العقار}").join(title || "العقار")
     .split("{الموظف}").join(staff)
     .replace(/[ \t]{2,}/g, " ").replace(/ +([،,.!؟🌷])/g, " $1").replace(/الله +🌷/, "الله 🌷").trim();
