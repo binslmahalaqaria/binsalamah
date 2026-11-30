@@ -419,6 +419,17 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-30** — **Automatic WhatsApp follow-up on sent offers.** Client: «بعد 3 ايام يرسل للعميل عن انطباعه على الفيلا وهل تمت الزيارة… نبي نفعلها ونقدر نتحكم بالرسالة».
+  - **Settings:** الإعدادات → «متابعة العروض» (owner), `AutoFollowCard` in `components/crm/SettingsParts.tsx`. It sets on/off, the days after sending (default 3), the message with «{الاسم}» («أستاذ محمد»), «{العقار}» and «{الموظف}», and the company number to fall back on. A live preview is shown. Saved as `crm/settings.autoFollow` (`AutoFollow` in `lib/crm/types.ts`). `since` is set when it is switched on, so offers sent before that are never messaged.
+  - **Engine** — `lib/crm/auto-follow.ts` + `components/crm/AutoFollowDispatcher.tsx`, mounted in the CRM shell:
+    - **Which offers:** still أُرسل / بانتظار الرد after N days, with no open visit for that property, the request not sold or cancelled, and the client not «غير مهتم».
+    - **When and how often:** 10:00–21:00, one message per session every 75 s.
+    - **Which number:** an employee's session sends for their own clients from their own linked number. A manager's session sends for everyone, from the employee's number when it is linked and open, else the chosen company number.
+    - **No double sends:** each offer is claimed with a transaction (`autoFollowAt` / `autoFollowBy` on the proposal) and released if the send fails.
+    - **Afterwards:** «متابعة تلقائية» is logged on the client (not counted as a call), and a call is set two days later unless one is set sooner or «بدون موعد» was chosen.
+  - It only runs while someone on the team has the CRM open.
+  - Also fixed: the escalation card saved `crm/settings` without merge, which wiped the receipt and invoice details stored there.
+  - `tsc` and eslint are clean. Not tried with a real send yet.
 - **2026-11-30** — **«✓ تمت الزيارة» on offers.** Client: «تمت الزيارة» should be next to recording the client's opinion of the property. Offer rows (`ProposalRow`, `components/crm/Journey.tsx`) in أُرسل / بانتظار الرد / مهتم / تم تحديد معاينة get «✓ تمت الزيارة». New `quickOfferVisit` (`lib/crm/actions.ts`) returns the open viewing booked for that request and property; when there is none (the client visited without one), it records a viewing as of now («زيارة بدون موعد مسبق»). Then the usual visit-result form opens, and its result updates the offer and the request as before.
 - **2026-11-29** — **Delete a finished campaign.** Client asked for a way to clear the campaign log. A campaign that is «انتهت» or «ملغاة» has «🗑 حذف» (after a confirm). The new route `POST /api/campaigns/:id/delete` (`wa-server/server.mjs`, managers only) removes it and its image and refuses a running or paused campaign (409).
 - **2026-11-29** — **Opening screen in the site's colours.** Client approved: the page is now charcoal (#333) with white text, matching the dark hero it fades into. The flipping box is translucent like the site's buttons. The underline is the site's grey (#b8b8b8, no gold anywhere on the site), and the mark is the white one.

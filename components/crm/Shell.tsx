@@ -26,6 +26,7 @@ import { ModalHost } from "./modals";
 import { Assistant } from "./Assistant";
 import { WaAlert } from "./WaAlert";
 import { WebLeadDispatcher } from "./WebLeadDispatcher";
+import { AutoFollowDispatcher } from "./AutoFollowDispatcher";
 import { dueInterestClients } from "./Interests";
 
 interface NavItem {
@@ -274,6 +275,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
           )}
           {pathname !== "/admin/whatsapp" && <WaAlert />}
           <WebLeadDispatcher />
+          <AutoFollowDispatcher />
           {children}
         </div>
       </div>

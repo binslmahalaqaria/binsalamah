@@ -310,10 +310,24 @@ export interface AttendanceDay {
   outLoc?: { lat: number; lng: number; acc: number; dist: number | null } | null;
 }
 
+/** Automatic WhatsApp follow-up on sent offers (client 2026-11-30); see lib/crm/auto-follow.ts. */
+export interface AutoFollow {
+  on: boolean;
+  /** Days after the offer was sent. */
+  days: number;
+  /** Message with «{الاسم}», «{العقار}», «{الموظف}». */
+  text: string;
+  /** Company number used when the client's employee has no linked number; null = only the employee's number. */
+  source: string | null;
+  /** When it was switched on: only offers sent from then on are followed up (no burst over old offers). */
+  since: string | null;
+}
+
 export interface CrmSettings {
   salesManager: string | null;
   escalateDays: number;
   escalateOff: boolean;
+  autoFollow?: AutoFollow;
   /** Printed on receipts (سند قبض): commercial registration, bank account, and the owner's signature (PNG data URL). */
   crNo?: string | null;
   bankName?: string | null;
@@ -427,6 +441,9 @@ export interface Proposal {
   feedback?: string | null;
   /** When to check back with the client about an offer they are interested in (YYYY-MM-DD; client 2026-11-09). */
   followUp?: string | null;
+  /** When the automatic follow-up message was sent (or claimed), and by whose session (client 2026-11-30). */
+  autoFollowAt?: string | null;
+  autoFollowBy?: string | null;
   history: StageEvent[];
   updatedAt: string;
 }

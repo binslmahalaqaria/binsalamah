@@ -6,7 +6,7 @@
  * permissions, and overdue-client escalation. Lists and round-robin live in
  * `crm/lists`; escalation in `crm/settings`; permissions on each `staff` doc.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCrm } from "@/lib/crm/store";
@@ -17,6 +17,8 @@ import { write } from "@/lib/crm/actions";
 import { assertWritable } from "@/lib/crm/preview";
 import { nowStamp } from "@/lib/crm/util";
 import { Icon } from "./ui";
+import { localPhone, waApi, type WaSource } from "@/lib/crm/wa";
+import { AUTO_FOLLOW_DEFAULT, fillFollow } from "@/lib/crm/auto-follow";
 
 const saveLists = (body: object) => (assertWritable(), setDoc(doc(db, "crm", "lists"), { ...body, updatedAt: nowStamp() }, { merge: true }));
 const NO_RULE = "تعذّر الحفظ — هذه الصلاحية تحتاج تحديث قواعد قاعدة البيانات";
@@ -285,10 +287,61 @@ export function Escalation() {
       </div>
       <div><button type="button" className="crm-btn primary" onClick={async () => {
         assertWritable();
-        await setDoc(doc(db, "crm", "settings"), { salesManager: sm || null, escalateDays: Number(days) || 2, escalateOff: off });
+        await setDoc(doc(db, "crm", "settings"), { salesManager: sm || null, escalateDays: Number(days) || 2, escalateOff: off }, { merge: true });
         toast("تم حفظ الإعدادات");
       }}>حفظ</button></div>
       <p className="crm-hint m-0">تتم الإعادة عندما يكون المدير أو المالك مسجّلاً في النظام.</p>
+    </Card>
+  );
+}
+
+/* ---------- automatic offer follow-up (client 2026-11-30) ---------- */
+export function AutoFollowCard() {
+  const { data, settings, toast } = useCrm();
+  const cur = { ...AUTO_FOLLOW_DEFAULT, ...(settings.autoFollow || {}) };
+  const [on, setOn] = useState(cur.on);
+  const [days, setDays] = useState(String(cur.days));
+  const [text, setText] = useState(cur.text);
+  const [source, setSource] = useState(cur.source || "");
+  const [sources, setSources] = useState<WaSource[] | null>(null);
+  useEffect(() => { waApi<{ sources: WaSource[] }>("/api/sources").then((r) => setSources(r.sources)).catch(() => setSources([])); }, []);
+  const sample = data.clients.find((c) => c.name && !/^[\d\s+()-]+$/.test(c.name));
+  const preview = sample ? fillFollow(text, data, { ...sample, name: "محمد" }, "فلل الملقا | 400م", data.uid) : text;
+  const waiting = data.proposals.filter((p) => ["أُرسل", "بانتظار الرد"].includes(p.status) && !p.autoFollowAt).length;
+  return (
+    <Card title="متابعة العروض تلقائياً بالواتساب"
+      hint="بعد عدد الأيام المحدد من إرسال عقار للعميل، إذا ما تغيّرت حالته (ما قال مهتم أو غير مناسب ولا انحجزت زيارة)، يرسل له النظام رسالة المتابعة مرة وحدة، ويسجّلها في ملف العميل ويحط له اتصال بعد يومين.">
+      <label className="crm-check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>تفعيل المتابعة التلقائية</span></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="crm-field"><label htmlFor="af-days">بعد كم يوم من إرسال العرض</label>
+          <select id="af-days" value={days} onChange={(e) => setDays(e.target.value)}>{[1, 2, 3, 4, 5, 7, 10].map((n) => <option key={n} value={n}>{n === 1 ? "يوم" : n === 2 ? "يومين" : n + " أيام"}</option>)}</select></div>
+        <div className="crm-field"><label htmlFor="af-src">إذا رقم الموظف مو مربوط، يرسل من</label>
+          <select id="af-src" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">لا ترسل — رقم الموظف فقط</option>
+            {(sources || []).filter((s) => s.kind === "company").map((s) => <option key={s.id} value={s.id}>{s.label}{s.me?.id ? " · " + localPhone(s.me.id.split(/[:@]/)[0]) : ""}</option>)}
+          </select></div>
+      </div>
+      <div className="crm-field"><label htmlFor="af-text">نص الرسالة</label>
+        <textarea id="af-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+        <span className="crm-hint">«{"{الاسم}"}» يصير «أستاذ محمد» · «{"{العقار}"}» اسم العقار المرسل · «{"{الموظف}"}» الاسم الأول للموظف المسؤول.</span>
+        <button type="button" className="crm-btn ghost sm justify-self-start" onClick={() => setText(AUTO_FOLLOW_DEFAULT.text)}>إرجاع النص الافتراضي</button>
+      </div>
+      <div>
+        <div className="mb-1 text-[12.5px] text-[var(--crm-ink-3)]">معاينة</div>
+        <div className="max-w-[360px] whitespace-pre-line rounded-xl bg-[#d9fdd3] p-2.5 text-[13.5px] leading-relaxed">{preview}</div>
+      </div>
+      <div><button type="button" className="crm-btn primary" onClick={async () => {
+        if (!text.trim()) return toast("اكتب نص الرسالة");
+        assertWritable();
+        // «since» is set when it is switched on, so offers sent before that are never messaged in one burst.
+        const since = on ? (cur.on && cur.since ? cur.since : nowStamp()) : null;
+        await setDoc(doc(db, "crm", "settings"), { autoFollow: { on, days: Number(days) || 3, text: text.trim(), source: source || null, since } }, { merge: true });
+        toast(on ? "تم التفعيل — تبدأ مع العروض اللي تنرسل من الحين" : "تم الحفظ");
+      }}>حفظ</button></div>
+      <p className="crm-hint m-0">
+        تنرسل من 10 الصبح إلى 9 الليل، رسالة كل دقيقة تقريباً، لما يكون أحد من الفريق فاتح النظام. العروض اللي انرسلت قبل التفعيل ما يرسل لها
+        {waiting ? ` (حالياً ${waiting} عرض بانتظار الرد قبل التفعيل)` : ""}.
+      </p>
     </Card>
   );
 }

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useCrm } from "@/lib/crm/store";
 import { Empty, PageHeader } from "@/components/crm/ui";
-import { AutoAssign, Escalation, ListEditor, NumberFeedCard, PermsEditor } from "@/components/crm/SettingsParts";
+import { AutoAssign, AutoFollowCard, Escalation, ListEditor, NumberFeedCard, PermsEditor } from "@/components/crm/SettingsParts";
 import { DemoData } from "@/components/crm/DemoData";
 import { ImportOld } from "@/components/crm/ImportOld";
 import { ResetData } from "@/components/crm/ResetData";
@@ -29,7 +29,7 @@ export default function SetupPage() {
   const tabs: [string, string][] = [
     ["lists", "القوائم"],
     ["assign", "التوزيع التلقائي"],
-    ...(data.isAdmin ? ([["perms", "الصلاحيات"], ["escalate", "إعادة العملاء"], ["tools", "أدوات"]] as [string, string][]) : []),
+    ...(data.isAdmin ? ([["perms", "الصلاحيات"], ["escalate", "إعادة العملاء"], ["follow", "متابعة العروض"], ["tools", "أدوات"]] as [string, string][]) : []),
   ];
 
   return (
@@ -47,6 +47,7 @@ export default function SetupPage() {
       {tab === "assign" && <div className="grid max-w-2xl gap-3"><AutoAssign /><NumberFeedCard /></div>}
       {tab === "perms" && data.isAdmin && <PermsEditor />}
       {tab === "escalate" && data.isAdmin && <div className="max-w-2xl"><Escalation /></div>}
+      {tab === "follow" && data.isAdmin && <div className="max-w-2xl"><AutoFollowCard /></div>}
       {tab === "tools" && data.isAdmin && (
         <div className="grid max-w-2xl gap-3">
           <div className="crm-card flex flex-wrap items-center gap-2 p-4">
