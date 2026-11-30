@@ -87,9 +87,24 @@ export async function claimFollow(it: FollowItem, by: string | null, undo = fals
   });
 }
 
-/** After sending: a line in the client's log and a call two days later (unless one is already set sooner). */
-export function followLogPatch(c: Client, title: string, uid: string | null) {
-  const at = nowStamp(), next = addDays(2);
-  const log = [{ at, byId: uid, type: AUTO_LOG, text: "رسالة متابعة تلقائية عن «" + title + "»", call: false }, ...(c.log || [])].slice(0, 80);
-  return { log, ...(c.noCall || (c.nextCall && c.nextCall <= next) ? {} : { nextCall: next }), updatedAt: at };
+/**
+ * After sending: a line in the client's log, and the next check two days later in ONE place only (client 2026-11-30:
+ * «ما نبي تكرار ابدا»). An offer → the client's call date (the home page lists them once). An interest → that
+ * interest's own follow-up date, not a client call, so the client shows only under «متابعة الاهتمامات».
+ */
+export async function finishFollow(it: FollowItem, uid: string | null) {
+  const next = addDays(2);
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, "clients", it.c.id);
+    const s = await tx.get(ref);
+    if (!s.exists()) return;
+    const c = s.data() as Client, at = nowStamp();
+    const log = [{ at, byId: uid, type: AUTO_LOG, text: "رسالة متابعة تلقائية عن «" + it.title + "»", call: false }, ...(c.log || [])].slice(0, 80);
+    if (it.kind === "interest") {
+      const interests = (c.interests || []).map((i) => (i.id === it.x.id && !(i.followUp && i.followUp > next) ? { ...i, followUp: next } : i));
+      tx.update(ref, { log, interests, updatedAt: at });
+    } else {
+      tx.update(ref, { log, ...(c.noCall || (c.nextCall && c.nextCall <= next) ? {} : { nextCall: next }), updatedAt: at });
+    }
+  });
 }

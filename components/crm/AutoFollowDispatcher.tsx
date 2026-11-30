@@ -8,11 +8,10 @@
  */
 import { useEffect, useRef } from "react";
 import { useCrm } from "@/lib/crm/store";
-import { write } from "@/lib/crm/actions";
 
 import { isPreview } from "@/lib/crm/preview";
 import { waApi, type WaSource } from "@/lib/crm/wa";
-import { AUTO_FOLLOW_DEFAULT, claimFollow, dueFollows, fillFollow, followLogPatch, inSendingHours } from "@/lib/crm/auto-follow";
+import { AUTO_FOLLOW_DEFAULT, claimFollow, dueFollows, fillFollow, finishFollow, inSendingHours } from "@/lib/crm/auto-follow";
 
 const toJid = (phone: string) => {
   let d = phone.replace(/\D/g, "");
@@ -56,7 +55,7 @@ export function AutoFollowDispatcher() {
             await claimFollow(it, d.uid, true).catch(() => {});
             continue;
           }
-          await write("clients", c.id, followLogPatch(c, title, d.uid), "update").catch(() => {});
+          await finishFollow(it, d.uid).catch(() => {});
           break; // one message per tick
         }
       } catch { /* WhatsApp server unreachable: try next tick */ }
