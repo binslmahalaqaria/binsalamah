@@ -11,6 +11,18 @@ import { skipFollow } from "@/lib/crm/auto-follow";
 import { relDay } from "@/lib/crm/util";
 import { Pill } from "./ui";
 
+/** «لا ترسل له متابعة تلقائية» tick for the forms; hidden while the feature is off. */
+export function NoFollowCheck({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const { settings } = useCrm();
+  if (!settings.autoFollow?.on) return null;
+  return (
+    <label className="crm-check mt-2">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      <span>🚫 لا ترسل له رسالة المتابعة التلقائية (مثلاً كلمته وما يحتاج)</span>
+    </label>
+  );
+}
+
 type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string };
 
 /** `sentAt`: when the offer was sent / the interest recorded. Before the feature was switched on nothing is sent, so no button. */

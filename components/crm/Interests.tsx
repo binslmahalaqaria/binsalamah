@@ -12,7 +12,8 @@ import { addInterests, postponeInterest, quickInterestVisit, setProposalFollowUp
 import type { Client, Interest, Proposal } from "@/lib/crm/types";
 import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, phoneProblem, relDay, splitList, today } from "@/lib/crm/util";
 import { ConfirmButton, ContactIcons, Field, Kebab, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
-import { AutoFollowTag } from "./AutoFollowTag";
+import { AutoFollowTag, NoFollowCheck } from "./AutoFollowTag";
+import { skipNewFollows } from "@/lib/crm/auto-follow";
 import { TempPill } from "./bits";
 import { DupHint, dupMsg, findDup, takenMsg } from "./forms";
 import { PostponeButton } from "./Postpone";
@@ -251,6 +252,7 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
   const [days, setDays] = useState("3");
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
+  const [noFollow, setNoFollow] = useState(false);
   const preset = clientById(data, c0);
   const prop = picked.length === 1 ? propById(data, picked[0]) : undefined;
   const units = prop ? unitsOf(prop) : [];
@@ -292,7 +294,9 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
         ...typed.map((x) => ({ propertyId: null, title: x.title.trim(), unit: null, note: [x.details.trim(), note.trim()].filter(Boolean).join(" — ") || null })),
       ];
       const who = fresh || clientById(data, id)!;
+      const from = nowStamp();
       await addInterests(data, who, items, followUp);
+      if (noFollow) await skipNewFollows(id, from, data.uid);
       toast((items.length > 1 ? "سُجّلت " + items.length + " اهتمامات" : "سُجّل الاهتمام") + " — المتابعة " + relDay(followUp));
       closeModal();
     } catch (e) {
@@ -348,6 +352,7 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
           <div className="crm-sec !mt-0 mb-2">نتواصل معه</div>
           <RadioChips options={DAYS} value={days} onChange={setDays} />
           {days === "date" && <input type="date" className="mt-2" min={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
+          <NoFollowCheck value={noFollow} onChange={setNoFollow} />
         </div>
       </div>
     </ModalFrame>

@@ -5,7 +5,7 @@
  * number (or the chosen company number). Runs in staff browsers (like escalation): each offer is claimed in a
  * transaction first, so two open sessions never send it twice.
  */
-import { doc, runTransaction, updateDoc } from "firebase/firestore";
+import { collection, doc, getDocs, query, runTransaction, updateDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { nameOf, propById, type CrmData } from "./logic";
 import { addDays, nowStamp } from "./util";
@@ -101,6 +101,25 @@ export async function skipFollow(it: { kind: "offer"; id: string } | { kind: "in
     const s = await tx.get(ref);
     const list = (s.data()?.interests || []) as Interest[];
     tx.update(ref, { interests: list.map((i) => (i.id === it.id ? { ...i, autoFollowAt: undo ? null : nowStamp(), autoFollowSkip: undo ? null : true } : i)) });
+  });
+}
+
+/**
+ * The «لا ترسل له متابعة تلقائية» tick in the update / interest / offers-sent forms (client 2026-11-30): every offer
+ * and interest of this client recorded since `from` (the moment the form saved) is marked skipped.
+ */
+export async function skipNewFollows(clientId: string, from: string, by: string | null) {
+  const snap = await getDocs(query(collection(db, "proposals"), where("clientId", "==", clientId)));
+  for (const s of snap.docs) {
+    const p = s.data() as Proposal;
+    if (!p.autoFollowAt && String(p.sentAt || "") >= from) await skipFollow({ kind: "offer", id: s.id }, by);
+  }
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, "clients", clientId);
+    const s = await tx.get(ref);
+    const list = (s.data()?.interests || []) as Interest[];
+    if (!list.some((i) => !i.autoFollowAt && String(i.at || "") >= from)) return;
+    tx.update(ref, { interests: list.map((i) => (!i.autoFollowAt && String(i.at || "") >= from ? { ...i, autoFollowAt: nowStamp(), autoFollowSkip: true } : i)) });
   });
 }
 

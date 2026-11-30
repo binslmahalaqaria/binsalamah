@@ -13,6 +13,8 @@ import {
   addInterests, applyUpdate, interestOnRequest, scheduleInterestViewing, recordSends, recordUnlisted, advanceOnSend, setReqStage, cancelSale, cancelViewing, deleteAttendance, postponeViewing, reqSent, saveAttendance, saveClose, scheduleViewing, transferRequest, viewingResult, write,
 } from "@/lib/crm/actions";
 import type { Client, CustomGoal, HrFile, Property } from "@/lib/crm/types";
+import { NoFollowCheck } from "./AutoFollowTag";
+import { skipNewFollows } from "@/lib/crm/auto-follow";
 import { addDays, fmtVisit, localDay, monthName, money, moneyFull, nowStamp, num, relDay, today, waLink } from "@/lib/crm/util";
 import { ConfirmButton, Field, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
 import { DemandChips } from "./bits";
@@ -69,8 +71,10 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
   // Properties not in the system: a name and short details (client 2026-11-08).
   const [extras, setExtras] = useState<{ title: string; details: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [noFollow, setNoFollow] = useState(false);
   if (!c) return null;
   const u = UPD.find((x) => x.k === type);
+  const followable = ["تم إرسال الموقع", "تم إرسال التفاصيل", "سجّل اهتمام", "استفسر"].includes(type);
   async function save() {
     if (busy) return; // a second tap must not save twice
     if (!type) return toast("يرجى اختيار نتيجة التواصل أولاً");
@@ -84,6 +88,7 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
       openModal({ kind: "close", reqId: r.id, to: DEAL_UPD[type] });
       return;
     }
+    const from = nowStamp();
     let nx: string | null = null;
     if (next === "date") {
       if (!date) return toast("اختر التاريخ");
@@ -127,6 +132,7 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
           ...typed.map((x) => ({ propertyId: null, title: x.title.trim(), unit: null, note: x.details.trim() || null })),
         ], nx || addDays(3), { log: false });
       }
+      if (noFollow && followable) await skipNewFollows(clientId, from, data.uid);
     } catch {
       toast("سُجّل التحديث، لكن تعذّر حفظ العقارات — جرّب مرة ثانية");
     }
@@ -170,6 +176,7 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
           {next === "date" && <input type="date" className="mt-2" min={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
         </>
       )}
+      {followable && <NoFollowCheck value={noFollow} onChange={setNoFollow} />}
       {u?.status && !DEAL_UPD[type] && <p className="crm-hint mt-2">ستتغير حالة العميل إلى: {u.status}</p>}
       {DEAL_UPD[type] && <p className="crm-hint mt-2">عند الحفظ يُفتح نموذج {type === "دفع عربون" ? "العربون" : "البيع"} لتسجيل المبلغ والعقار والوحدة.</p>}
     </ModalFrame>
@@ -433,6 +440,7 @@ function OffersSentModal({ reqId }: { reqId: string }) {
   // Properties not in the system, same block as «تحديث» (client 2026-11-18).
   const [extras, setExtras] = useState<{ title: string; details: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [noFollow, setNoFollow] = useState(false);
   const matched = useMemo(() => (r ? matchesForReq(data, r).map((x) => x.p.id) : []), [data, r]);
   if (!r) return null;
   const c = clientById(data, r.clientId);
@@ -448,6 +456,7 @@ function OffersSentModal({ reqId }: { reqId: string }) {
           setBusy(true);
           try {
             const typed = extras.filter((x) => x.title.trim());
+            const from = nowStamp();
             for (const id of pick) await reqSent(data, r.id, id);
             for (const x of typed) await recordUnlisted(data, r, x.title.trim(), x.details.trim() || null, "أُرسل");
             if (!pick.length && typed.length && r.clientId) {
@@ -456,6 +465,7 @@ function OffersSentModal({ reqId }: { reqId: string }) {
               await advanceOnSend(r);
               await applyUpdate(data, r.clientId, "تم إرسال التفاصيل", c?.noCall ? null : addDays(3), "أُرسل «" + typed.map((x) => x.title.trim()).join("»، «") + "»", null, { call: false, reqId: r.id });
             } else if (!pick.length) await setReqStage(r.id, "أرسلنا خيارات", data);
+            if (noFollow && r.clientId) await skipNewFollows(r.clientId, from, data.uid);
             const n = pick.length + typed.length;
             toast("انتقل الطلب إلى: تم إرسال عروض" + (n ? " (" + n + " عرض)" : ""));
             closeModal();
@@ -484,6 +494,7 @@ function OffersSentModal({ reqId }: { reqId: string }) {
         </div>
       ))}
       <button type="button" className="crm-btn sm justify-self-start" onClick={() => setExtras((xs) => [...xs, { title: "", details: "" }])}>+ عقار غير مضاف في النظام</button>
+      <NoFollowCheck value={noFollow} onChange={setNoFollow} />
     </ModalFrame>
   );
 }
