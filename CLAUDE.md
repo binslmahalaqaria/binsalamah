@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-30** — **A number must be complete to add a client.** Client: «النظام مفروض يرفض تكرر الرقم… ما ابي العميل ينضاف اكثر من مرة». The duplicate check already held: no two clients share a number, through `findDup` and the `phones` reservation. A test client was added twice, the second time with a digit missing, so that number counted as new. New `phoneProblem` (`lib/crm/util.ts`): a Saudi mobile must be exactly 05 + 8 digits in any common form, other countries 10–15 digits. It is enforced on save in the client form (only when the number is changed), in the request form's new client and in the interest form, where the phone is now required for a new client. `DupHint` also shows the problem while typing. A few numbers already saved too short or too long were left as they are.
 - **2026-11-30** — **Auto follow-up: each employee's number is chosen in settings; stale save fixed.** Client linked «رقم الشركة 1» as his own number, and no message went out.
   - Found:
     - the feature was off (`on:false`, `since:null`). The settings card kept the values from when the page first opened, so saving the test delay switched it off. The card is now remounted whenever `crm/settings.autoFollow` changes (`key` in the setup page);

@@ -133,6 +133,17 @@ export const normPhone = (p: string | null | undefined) => {
   const d = intl(p);
   return d && d.length >= 9 ? d : null;
 };
+/**
+ * Why a typed number can't be saved, or null when it is fine (client 2026-11-30: a number missing a digit was saved as
+ * a second client). A Saudi mobile must be exactly 05 + 8 digits (any common form); other countries 10–15 digits.
+ */
+export function phoneProblem(p: string | null | undefined) {
+  const d = intl(p);
+  if (!d) return "اكتب رقم الجوال";
+  if (d.startsWith("9665")) return d.length === 12 ? null : "رقم الجوال " + (d.length < 12 ? "ناقص" : "زايد") + " — لازم يكون 10 أرقام مثل 05xxxxxxxx";
+  if (d.startsWith("5") || d.startsWith("05")) return "رقم الجوال غير صحيح — لازم يكون 10 أرقام مثل 05xxxxxxxx";
+  return d.length >= 10 && d.length <= 15 ? null : "رقم الجوال غير صحيح — اكتبه كامل (05xxxxxxxx أو برمز الدولة)";
+}
 
 export function waLink(p: string | null | undefined, text?: string) {
   const d = intl(p);

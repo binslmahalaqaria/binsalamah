@@ -15,7 +15,7 @@ import {
   allDistricts, clientById, members, nameOf, OPEN_REQ, propSummary, unitsOf, visibleClients, type CrmData, can } from "@/lib/crm/logic";
 import { toggleTask, assignClient, interestsToOffers, createClient, setPropRef, deleteClient, isPhoneTaken, nextAssignee, PHONE_TAKEN, releaseUnit, remove, updateClient, write, writeProperty } from "@/lib/crm/actions";
 import type { Client, Property, Request, Task, Unit } from "@/lib/crm/types";
-import { fmtStamp, normPhone, nowStamp, num, splitList, today } from "@/lib/crm/util";
+import { fmtStamp, normPhone, nowStamp, num, phoneProblem, splitList, today } from "@/lib/crm/util";
 import {
   ConfirmButton, ContactIcons, DistrictPicker, Field, RadioChips, ModalFrame, More, MultiCheck, Pill, PropPicker, Sec, Select,
 } from "./ui";
@@ -71,7 +71,9 @@ export const takenMsg = (d: CrmData, phone: string | null | undefined, exceptId?
 export function DupHint({ phone, exceptId }: { phone: string; exceptId?: string | null }) {
   const { data, openClient, closeModal } = useCrm();
   const c = findDup(data, phone, exceptId);
-  if (!c) return null;
+  // A number that is too short/long would be saved as a different client (client 2026-11-30): say so while typing.
+  const bad = phone.replace(/\D/g, "").length >= 8 ? phoneProblem(phone) : null;
+  if (!c) return bad ? <div className="mt-1.5 rounded-lg bg-[var(--crm-warn-soft)] px-2.5 py-2 text-[13px] text-[var(--crm-warn)]">{bad}</div> : null;
   const mine = data.isMgr || c.assignee === data.uid;
   return (
     <div className="mt-1.5 grid justify-items-start gap-1.5 rounded-lg bg-[var(--crm-warn-soft)] px-2.5 py-2 text-[13px] text-[var(--crm-warn)]">
@@ -121,6 +123,7 @@ export function ClientForm({ id }: { id?: string }) {
 
   async function save() {
     if (!f.name.trim()) return toast("يرجى تعبئة حقل: اسم العميل");
+    if (f.phone && phoneProblem(f.phone) && f.phone !== rec?.phone) return toast(phoneProblem(f.phone)!);
     if (f.phone && findDup(data, f.phone, rec?.id)) return toast(dupMsg(data, findDup(data, f.phone, rec?.id)!));
     setBusy(true);
     try {
@@ -302,6 +305,7 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
       }
       if (!body.clientId) {
         if (!f.newName.trim()) return toast("اختر عميل موجود أو اكتب اسم عميل جديد");
+        if (f.newPhone.trim() && phoneProblem(f.newPhone)) return toast(phoneProblem(f.newPhone)!);
         const dup = f.newPhone && findDup(data, f.newPhone);
         if (dup) return toast(dupMsg(data, dup));
         body.clientId = await createClient({

@@ -10,7 +10,7 @@ import { useCrm } from "@/lib/crm/store";
 import { clientById, nameOf, OPEN_REQ, propById, unitsOf, visibleClients, workClients, type CrmData } from "@/lib/crm/logic";
 import { addInterests, postponeInterest, quickInterestVisit, setProposalFollowUp, interestsToOffers, createClient, followInterest, isPhoneTaken, removeInterest, type InterestItem as NewInterest, type InterestResult } from "@/lib/crm/actions";
 import type { Client, Interest, Proposal } from "@/lib/crm/types";
-import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, relDay, splitList, today } from "@/lib/crm/util";
+import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, phoneProblem, relDay, splitList, today } from "@/lib/crm/util";
 import { ConfirmButton, ContactIcons, Field, Kebab, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
 import { TempPill } from "./bits";
 import { DupHint, dupMsg, findDup, takenMsg } from "./forms";
@@ -265,7 +265,10 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
     if (!picked.length && !typed.length) return toast("اختر العقار الذي استفسر عنه");
     const followUp = pickDate(days, date);
     if (!followUp) return toast("اختر تاريخ المتابعة");
-    if (!clientId && phone) {
+    if (!clientId) {
+      // A new client needs a full number: it is how a second copy of the same client is caught (client 2026-11-30).
+      const bad = phoneProblem(phone);
+      if (bad) return toast(bad);
       const dup = findDup(data, phone);
       if (dup) return toast(dupMsg(data, dup));
     }
