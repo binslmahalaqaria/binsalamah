@@ -13,7 +13,8 @@ import { Pill } from "./ui";
 
 type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string };
 
-export function AutoFollowTag({ target, at, skip, waiting }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean }) {
+/** `sentAt`: when the offer was sent / the interest recorded. Before the feature was switched on nothing is sent, so no button. */
+export function AutoFollowTag({ target, at, skip, waiting, sentAt }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean; sentAt: string }) {
   const { data, settings, toast } = useCrm();
   const [busy, setBusy] = useState(false);
   const run = async (undo: boolean) => {
@@ -32,7 +33,8 @@ export function AutoFollowTag({ target, at, skip, waiting }: { target: Target; a
       </button>
     );
   if (at) return <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(at.slice(0, 10))}</Pill>;
-  if (!waiting || !settings.autoFollow?.on) return null;
+  const since = settings.autoFollow?.since;
+  if (!waiting || !settings.autoFollow?.on || !since || sentAt < since) return null;
   return (
     <button type="button" disabled={busy} className="crm-btn ghost sm !px-2 !py-0.5 text-[12px]"
       onClick={(e) => { e.stopPropagation(); run(false); }}>
