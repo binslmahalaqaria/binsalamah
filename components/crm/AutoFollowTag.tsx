@@ -26,7 +26,9 @@ export function NoFollowCheck({ value, onChange }: { value: boolean; onChange: (
 type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string };
 
 /** `sentAt`: when the offer was sent / the interest recorded. Before the feature was switched on nothing is sent, so no button. */
-export function AutoFollowTag({ target, at, skip, waiting, sentAt }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean; sentAt: string }) {
+/** `part`: "pill" = only the sent/skipped tag (beside the title), "button" = only «لا ترسل له» (with the row's
+ *  actions; client 2026-11-30: it sat on its own line below in the client file). Omitted = both. */
+export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean; sentAt: string; part?: "pill" | "button" }) {
   const { data, settings, toast } = useCrm();
   const [busy, setBusy] = useState(false);
   const run = async (undo: boolean) => {
@@ -37,6 +39,8 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt }: { target: T
     } catch { toast("تعذّر الحفظ، حاول مرة ثانية"); }
     finally { setBusy(false); }
   };
+  if (at && part === "button") return null;
+  if (!at && part === "pill") return null;
   if (at && skip)
     return (
       <button type="button" disabled={busy} title="اضغط لإرجاع المتابعة التلقائية"
@@ -50,7 +54,7 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt }: { target: T
   return (
     <button type="button" disabled={busy} className="crm-btn ghost sm !px-2 !py-0.5 text-[12px]"
       onClick={(e) => { e.stopPropagation(); run(false); }}>
-      🚫 لا ترسل له متابعة
+      🚫 لا ترسل متابعة
     </button>
   );
 }

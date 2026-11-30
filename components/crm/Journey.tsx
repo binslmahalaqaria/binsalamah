@@ -39,6 +39,10 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
     finally { setBusy(false); }
   };
   const canVisit = ["أُرسل", "بانتظار الرد", "مهتم", "تم تحديد معاينة"].includes(p.status);
+  const followProps = {
+    target: { kind: "offer" as const, id: p.id }, at: p.autoFollowAt, skip: p.autoFollowSkip, sentAt: p.sentAt,
+    waiting: waiting && !!c?.phone && c.status !== "غير مهتم" && !data.viewings.some((v) => v.requestId === p.requestId && (v.propertyId || "") === (p.propertyId || "") && ["مجدولة", "مؤجلة"].includes(v.status)),
+  };
   return (
     <div className="crm-row grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 cursor-pointer" onClick={() => c && openClient(c.id, p.requestId)}>
@@ -47,8 +51,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           {showClient && <PhoneTag phone={c?.phone} name={c?.name} />}
           <span className="text-[13.5px]">{pr?.ref ? "#" + pr.ref + " " : ""}{pr?.title || p.propertyTitle || "عقار محذوف"}{p.unit ? " — " + p.unit : ""}</span>
           {!p.propertyId && <Pill tone="muted">غير مضاف</Pill>}
-          {!orphan && <AutoFollowTag target={{ kind: "offer", id: p.id }} at={p.autoFollowAt} skip={p.autoFollowSkip} sentAt={p.sentAt}
-            waiting={waiting && !!c?.phone && c.status !== "غير مهتم" && !data.viewings.some((v) => v.requestId === p.requestId && (v.propertyId || "") === (p.propertyId || "") && ["مجدولة", "مؤجلة"].includes(v.status))} />}
+          {!orphan && <AutoFollowTag part="pill" {...followProps} />}
           <Pill tone={PROP_TONE[p.status]}>{p.status}</Pill>
           {orphan && <Pill tone="hot">{c ? "الطلب محذوف" : "العميل محذوف"}</Pill>}
         </div>
@@ -72,6 +75,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
         {waiting && <>
           <button type="button" className="crm-btn sm primary" disabled={busy} onClick={() => set("مهتم")}>مهتم</button>
           <button type="button" className="crm-btn sm danger" disabled={busy} onClick={() => { const fb = window.prompt("سبب عدم مناسبته (اختياري)") ?? undefined; if (fb !== undefined) set("غير مناسب", fb); }}>غير مناسب</button>
+          <AutoFollowTag part="button" {...followProps} />
         </>}
         {withPostpone && c && waiting && <PostponeButton onPick={(day) => (day ? postpone(data, c.id, day) : clearNextCall(data, c))} />}
         {["أُرسل", "بانتظار الرد", "مهتم"].includes(p.status) && (

@@ -148,6 +148,10 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
   const title = propById(data, x.propertyId)?.title || x.propertyTitle;
   // The open visit booked on this interest, if any.
   const visit = data.viewings.find((v) => v.clientId === c.id && v.interestId === x.id && ["مجدولة", "مؤجلة"].includes(v.status));
+  const followProps = {
+    target: { kind: "interest" as const, clientId: c.id, id: x.id }, at: x.autoFollowAt, skip: x.autoFollowSkip, sentAt: x.at,
+    waiting: x.status === "متابعة" && !x.origin && !x.requestId && !(x.history || []).length && !!c.phone && c.status !== "غير مهتم" && !visit,
+  };
   return (
     <div className={"crm-row grid-cols-[minmax(0,1fr)_auto] " + (open && x.followUp && x.followUp < t ? "late" : "")}>
       <div className="min-w-0 cursor-pointer" onClick={() => openClient(c.id)}>
@@ -157,8 +161,7 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
           {showClient && <PhoneTag phone={c.phone} name={c.name} />}
           {showClient && <TempPill t={c.temp} />}
           {!x.propertyId && <Pill tone="muted">غير مضاف</Pill>}
-          <AutoFollowTag target={{ kind: "interest", clientId: c.id, id: x.id }} at={x.autoFollowAt} skip={x.autoFollowSkip} sentAt={x.at}
-            waiting={x.status === "متابعة" && !x.origin && !x.requestId && !(x.history || []).length && !!c.phone && c.status !== "غير مهتم" && !visit} />
+          <AutoFollowTag part="pill" {...followProps} />
           <Pill tone={x.status === "ممتاز" ? "ok" : x.status === "غير مهتم" ? "muted" : x.status === "حُوّل لطلب" ? "ok" : "warm"}>{x.status}</Pill>
         </div>
         {showClient && <div className="truncate text-[13px] text-[var(--crm-ink-2)]">مهتم في: {title}{x.unit ? " · " + x.unit : ""}</div>}
@@ -177,6 +180,7 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
         {/* The visit date is taken in «سجّل المتابعة» (client 2026-11-10); once booked, its result is one tap away. */}
         {open && visit && <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "viewResult", viewingId: visit.id })}>تمت الزيارة</button>}
         {open && <PostponeButton onPick={(day) => postponeInterest(data, c, x, day)} />}
+        <AutoFollowTag part="button" {...followProps} />
         <Kebab items={[
           { label: open ? "سجّل المتابعة" : "التفاصيل", onClick: () => openModal({ kind: "interestFollow", clientId: c.id, id: x.id }) },
           open && visit ? { label: "تأجيل / إلغاء الزيارة", onClick: () => openModal({ kind: "interestVisit", clientId: c.id, interestId: x.id, viewingId: visit.id }) } : null,
