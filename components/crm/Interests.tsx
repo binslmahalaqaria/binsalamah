@@ -12,6 +12,7 @@ import { addInterests, postponeInterest, quickInterestVisit, setProposalFollowUp
 import type { Client, Interest, Proposal } from "@/lib/crm/types";
 import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, phoneProblem, relDay, splitList, today } from "@/lib/crm/util";
 import { ConfirmButton, ContactIcons, Field, Kebab, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
+import { AutoFollowTag } from "./AutoFollowTag";
 import { TempPill } from "./bits";
 import { DupHint, dupMsg, findDup, takenMsg } from "./forms";
 import { PostponeButton } from "./Postpone";
@@ -155,7 +156,8 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
           {showClient && <PhoneTag phone={c.phone} name={c.name} />}
           {showClient && <TempPill t={c.temp} />}
           {!x.propertyId && <Pill tone="muted">غير مضاف</Pill>}
-          {x.autoFollowAt && <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(x.autoFollowAt.slice(0, 10))}</Pill>}
+          <AutoFollowTag target={{ kind: "interest", clientId: c.id, id: x.id }} at={x.autoFollowAt} skip={x.autoFollowSkip}
+            waiting={x.status === "متابعة" && !x.origin && !x.requestId && !(x.history || []).length} />
           <Pill tone={x.status === "ممتاز" ? "ok" : x.status === "غير مهتم" ? "muted" : x.status === "حُوّل لطلب" ? "ok" : "warm"}>{x.status}</Pill>
         </div>
         {showClient && <div className="truncate text-[13px] text-[var(--crm-ink-2)]">مهتم في: {title}{x.unit ? " · " + x.unit : ""}</div>}

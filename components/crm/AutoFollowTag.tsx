@@ -1,0 +1,42 @@
+"use client";
+
+/**
+ * The automatic follow-up on an offer or interest row: «📨 متابعة تلقائية <day>» once sent, «🚫 بدون متابعة تلقائية»
+ * when skipped (tap to undo), or, while it is still waiting, «🚫 لا ترسل له» (client 2026-11-30: «ابي خيار جمب العميل
+ * اضغطه انه ما يرسل له الرسالة عشان يمكن قد كلمته»).
+ */
+import { useState } from "react";
+import { useCrm } from "@/lib/crm/store";
+import { skipFollow } from "@/lib/crm/auto-follow";
+import { relDay } from "@/lib/crm/util";
+import { Pill } from "./ui";
+
+type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string };
+
+export function AutoFollowTag({ target, at, skip, waiting }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean }) {
+  const { data, settings, toast } = useCrm();
+  const [busy, setBusy] = useState(false);
+  const run = async (undo: boolean) => {
+    setBusy(true);
+    try {
+      await skipFollow(target, data.uid, undo);
+      toast(undo ? "رجعت المتابعة التلقائية لهذا العرض" : "تمام، ما راح تنرسل له رسالة المتابعة");
+    } catch { toast("تعذّر الحفظ، حاول مرة ثانية"); }
+    finally { setBusy(false); }
+  };
+  if (at && skip)
+    return (
+      <button type="button" disabled={busy} title="اضغط لإرجاع المتابعة التلقائية"
+        onClick={(e) => { e.stopPropagation(); if (confirm("ترجّع المتابعة التلقائية لهذا العرض؟")) run(true); }}>
+        <Pill tone="muted">🚫 بدون متابعة تلقائية</Pill>
+      </button>
+    );
+  if (at) return <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(at.slice(0, 10))}</Pill>;
+  if (!waiting || !settings.autoFollow?.on) return null;
+  return (
+    <button type="button" disabled={busy} className="crm-btn ghost sm !px-2 !py-0.5 text-[12px]"
+      onClick={(e) => { e.stopPropagation(); run(false); }}>
+      🚫 لا ترسل له متابعة
+    </button>
+  );
+}

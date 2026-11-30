@@ -5,7 +5,7 @@
  * number (or the chosen company number). Runs in staff browsers (like escalation): each offer is claimed in a
  * transaction first, so two open sessions never send it twice.
  */
-import { doc, runTransaction } from "firebase/firestore";
+import { doc, runTransaction, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { nameOf, propById, type CrmData } from "./logic";
 import { addDays, nowStamp } from "./util";
@@ -86,6 +86,21 @@ export async function claimFollow(it: FollowItem, by: string | null, undo = fals
     if (!cur || (!undo && cur.autoFollowAt)) return false;
     tx.update(ref, { interests: list.map((i) => (i.id === it.x.id ? { ...i, autoFollowAt: undo ? null : nowStamp() } : i)) });
     return true;
+  });
+}
+
+/**
+ * «لا ترسل له» (client 2026-11-30: «ابي خيار جمب العميل… انه ما يرسل له الرسالة عشان يمكن قد كلمته»): the item is
+ * marked as handled without a message (`autoFollowSkip`), so `dueFollows` skips it. `undo` clears it again.
+ */
+export async function skipFollow(it: { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string }, by: string | null, undo = false) {
+  if (it.kind === "offer")
+    return updateDoc(doc(db, "proposals", it.id), undo ? { autoFollowAt: null, autoFollowBy: null, autoFollowSkip: null } : { autoFollowAt: nowStamp(), autoFollowBy: by, autoFollowSkip: true });
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, "clients", it.clientId);
+    const s = await tx.get(ref);
+    const list = (s.data()?.interests || []) as Interest[];
+    tx.update(ref, { interests: list.map((i) => (i.id === it.id ? { ...i, autoFollowAt: undo ? null : nowStamp(), autoFollowSkip: undo ? null : true } : i)) });
   });
 }
 

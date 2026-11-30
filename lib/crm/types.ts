@@ -35,6 +35,7 @@ export interface Interest {
   origin?: string | null;
   /** When the automatic follow-up message went out (client 2026-11-30). */
   autoFollowAt?: string | null;
+  autoFollowSkip?: boolean | null;
 }
 
 export interface Client {
@@ -450,6 +451,8 @@ export interface Proposal {
   /** When the automatic follow-up message was sent (or claimed), and by whose session (client 2026-11-30). */
   autoFollowAt?: string | null;
   autoFollowBy?: string | null;
+  /** Marked «لا ترسل له»: handled without the automatic message. */
+  autoFollowSkip?: boolean | null;
   history: StageEvent[];
   updatedAt: string;
 }
