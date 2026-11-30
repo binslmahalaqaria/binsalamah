@@ -62,6 +62,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           {data.isMgr && p.assignee ? " · العميل عند " + nameOf(data, p.assignee) : ""}
           {/* Who sent it, when that is someone other than the client's employee (client 2026-11-15). */}
           {data.isMgr && p.by && p.by !== p.assignee ? " · أرسله " + nameOf(data, p.by) : ""}
+          {!orphan && <AutoFollowTag part="button" {...followProps} />}
         </div>
       </div>
       {orphan ? (
@@ -75,7 +76,6 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
         {waiting && <>
           <button type="button" className="crm-btn sm primary" disabled={busy} onClick={() => set("مهتم")}>مهتم</button>
           <button type="button" className="crm-btn sm danger" disabled={busy} onClick={() => { const fb = window.prompt("سبب عدم مناسبته (اختياري)") ?? undefined; if (fb !== undefined) set("غير مناسب", fb); }}>غير مناسب</button>
-          <AutoFollowTag part="button" {...followProps} />
         </>}
         {withPostpone && c && waiting && <PostponeButton onPick={(day) => (day ? postpone(data, c.id, day) : clearNextCall(data, c))} />}
         {["أُرسل", "بانتظار الرد", "مهتم"].includes(p.status) && (
