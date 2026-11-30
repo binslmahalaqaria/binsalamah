@@ -682,7 +682,7 @@ const propTitle = (d: CrmData, p: Pick<Proposal, "propertyId" | "propertyTitle">
 export async function recordProposal(d: CrmData, r: Request, pid: string, unit?: string | null) {
   const old = d.proposals.find((x) => x.requestId === r.id && x.propertyId === pid && (x.unit || null) === (unit || null));
   if (old) {
-    await write("proposals", old.id, { sentAt: nowStamp(), status: "أُرسل", history: [...(old.history || []), ev(d, "أُرسل", "أُعيد الإرسال")], updatedAt: nowStamp() }, "update");
+    await write("proposals", old.id, { sentAt: nowStamp(), status: "أُرسل", autoFollowAt: null, autoFollowBy: null, history: [...(old.history || []), ev(d, "أُرسل", "أُعيد الإرسال")], updatedAt: nowStamp() }, "update");
     return old.id;
   }
   const p = propById(d, pid);

@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-11-30** — **Auto follow-up: checked the cutoff per offer.** The cutoff is the offer's own `sentAt` (and an interest's `at`) against `autoFollow.since`, not the client's age, so an old client gets a follow-up on a property sent today. Switched on 2026-11-30 07:23 UTC, with 39 waiting offers before it. Re-sending the same property (`recordProposal` on an existing offer) moves `sentAt` to now and now also clears `autoFollowAt`, so the re-send gets its own follow-up.
 - **2026-11-30** — **Auto follow-up only from the employee's own number.** Client: «لا يرسل الشركة، كل موظف يرسل لعميله فقط عشان ما يصير لخبطه». The company-number fallback is gone: a message goes only from the number linked by the client's employee (`ownerUid === c.assignee`), and only while it is open. Otherwise nothing is sent and the offer is tried again later. The settings card drops the number picker (`autoFollow.source` is saved as null) and lists the employees with clients but no linked number.
 - **2026-11-30** — **Automatic follow-up also on interests without a request; tag on the row.** Client: «ابيها في اي عرض ينرسل عنده طلب او اهتمام بدون طلب + ابي كل موظف يظهر باسمه الرسالة».
   - `dueFollows` now returns `FollowItem`s:
