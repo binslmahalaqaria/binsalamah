@@ -300,7 +300,7 @@ export function AutoFollowCard() {
   const { data, settings, toast } = useCrm();
   const cur = { ...AUTO_FOLLOW_DEFAULT, ...(settings.autoFollow || {}) };
   const [on, setOn] = useState(cur.on);
-  const [days, setDays] = useState(String(cur.days));
+  const [days, setDays] = useState(cur.minutes ? "m" + cur.minutes : String(cur.days));
   const [text, setText] = useState(cur.text);
   const [sources, setSources] = useState<WaSource[] | null>(null);
   useEffect(() => { waApi<{ sources: WaSource[] }>("/api/sources").then((r) => setSources(r.sources)).catch(() => setSources([])); }, []);
@@ -312,7 +312,15 @@ export function AutoFollowCard() {
       hint="بعد عدد الأيام المحدد من إرسال عقار للعميل (عرض على طلبه، أو اهتمام لعميل بدون طلب)، إذا ما تغيّرت حالته ولا انحجزت زيارة، يرسل له النظام رسالة المتابعة مرة وحدة باسم الموظف المسؤول عنه ومن رقمه هو فقط (ما ينرسل من رقم الشركة)، ويسجّلها في ملف العميل ويحط له اتصال بعد يومين، ويظهر على العرض «📨 متابعة تلقائية».">
       <label className="crm-check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>تفعيل المتابعة التلقائية</span></label>
       <div className="crm-field max-w-xs"><label htmlFor="af-days">بعد كم يوم من إرسال العرض</label>
-        <select id="af-days" value={days} onChange={(e) => setDays(e.target.value)}>{[1, 2, 3, 4, 5, 7, 10].map((n) => <option key={n} value={n}>{n === 1 ? "يوم" : n === 2 ? "يومين" : n + " أيام"}</option>)}</select></div>
+        <select id="af-days" value={days} onChange={(e) => setDays(e.target.value)}>
+          <optgroup label="للتجربة">
+            <option value="m1">بعد دقيقة</option>
+            <option value="m5">بعد 5 دقائق</option>
+            <option value="m60">بعد ساعة</option>
+          </optgroup>
+          <optgroup label="الأيام">{[1, 2, 3, 4, 5, 7, 10].map((n) => <option key={n} value={n}>{n === 1 ? "يوم" : n === 2 ? "يومين" : n + " أيام"}</option>)}</optgroup>
+        </select>
+        {days.startsWith("m") && <span className="crm-hint text-[var(--crm-warn)]">وقت تجربة — رجّعه لعدد الأيام بعد ما تخلص التجربة.</span>}</div>
       {sources && (() => {
         const linked = new Set(sources.filter((s) => s.ownerUid).map((s) => s.ownerUid));
         const missing = members(data).filter((id) => !linked.has(id) && data.clients.some((c) => c.assignee === id));
@@ -332,7 +340,7 @@ export function AutoFollowCard() {
         assertWritable();
         // «since» is set when it is switched on, so offers sent before that are never messaged in one burst.
         const since = on ? (cur.on && cur.since ? cur.since : nowStamp()) : null;
-        await setDoc(doc(db, "crm", "settings"), { autoFollow: { on, days: Number(days) || 3, text: text.trim(), source: null, since } }, { merge: true });
+        await setDoc(doc(db, "crm", "settings"), { autoFollow: { on, days: days.startsWith("m") ? cur.days || 3 : Number(days) || 3, minutes: days.startsWith("m") ? Number(days.slice(1)) : null, text: text.trim(), source: null, since } }, { merge: true });
         toast(on ? "تم التفعيل — تبدأ مع العروض اللي تنرسل من الحين" : "تم الحفظ");
       }}>حفظ</button></div>
       <p className="crm-hint m-0">

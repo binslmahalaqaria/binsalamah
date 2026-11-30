@@ -43,7 +43,8 @@ const OPEN_VISIT = ["مجدولة", "مؤجلة"];
 /** Items due for the automatic message, oldest first. `mine` keeps an employee's session to their own clients. */
 export function dueFollows(d: CrmData, cfg: AutoFollow, mine: (c: Client) => boolean): FollowItem[] {
   if (!cfg.on || !cfg.since) return [];
-  const since = cfg.since, cut = new Date(Date.now() - (cfg.days || 3) * 864e5).toISOString();
+  const wait = cfg.minutes ? cfg.minutes * 60e3 : (cfg.days || 3) * 864e5;
+  const since = cfg.since, cut = new Date(Date.now() - wait).toISOString();
   const okClient = (c: Client | undefined): c is Client => !!c?.phone && c.status !== "غير مهتم" && mine(c);
   const out: FollowItem[] = [];
   for (const p of d.proposals) {
