@@ -19,7 +19,7 @@ import { unitsOf } from "./logic";
 import { nowStamp } from "./util";
 import type { Property, Unit } from "./types";
 
-const TYPE: Record<string, OfferType> = { "فيلا": "villa", "فلل": "villa", "شقة": "apartment", "شقق": "apartment", "دور": "floor", "تاون هاوس": "townhouse", "بنتهاوس": "penthouse", "أرض": "land", "قصر": "palace", "مزرعة": "farm", "استراحة": "resthouse", "عمارة": "building" };
+const TYPE: Record<string, OfferType> = { "فيلا": "villa", "فلل": "villa", "فيلا مع شقة": "villa", "شقة": "apartment", "شقق": "apartment", "دور": "floor", "تاون هاوس": "townhouse", "بنتهاوس": "penthouse", "أرض": "land", "قصر": "palace", "مزرعة": "farm", "استراحة": "resthouse", "عمارة": "building" };
 const TYPE_AR: Partial<Record<OfferType, string>> = { villa: "فيلا", apartment: "شقة", floor: "دور", townhouse: "تاون هاوس", penthouse: "بنتهاوس", land: "أرض", palace: "قصر", farm: "مزرعة", resthouse: "استراحة", building: "عمارة" };
 const TO_WEB: Record<string, UnitStatus> = { "محجوز": "reserved", "مباع": "sold" };
 const TO_CRM: Record<UnitStatus, string> = { available: "متاح", reserved: "محجوز", sold: "مباع" };

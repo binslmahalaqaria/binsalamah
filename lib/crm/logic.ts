@@ -278,7 +278,8 @@ function match1(c: Demand, p: Property): Match | null {
   } else score += 10;
   const ts = typesOf(c);
   if (ts.length) {
-    if (p.type && ts.includes(p.type)) {
+    // A «فيلا مع شقة» is still a villa: it suits a request for «فيلا» too (client 2026-12-01).
+    if (p.type && (ts.includes(p.type) || (p.type === "فيلا مع شقة" && ts.includes("فيلا")))) {
       score += 15;
       why.push(p.type);
     } else if (p.type) return null;
