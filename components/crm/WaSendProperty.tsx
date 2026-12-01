@@ -11,6 +11,7 @@ import { useCrm } from "@/lib/crm/store";
 import { matchesForReq, propMsg, propPrice, reqsOf } from "@/lib/crm/logic";
 import { markSent, reqSent } from "@/lib/crm/actions";
 import { okToResend } from "./SentBadge";
+import { trackedUrl, trackMessage } from "@/lib/crm/track";
 import type { Client, Property } from "@/lib/crm/types";
 
 export function WaSendProperty({ client, onClose, send }: {
@@ -65,15 +66,19 @@ export function WaSendProperty({ client, onClose, send }: {
         setBusy("جارٍ إرسال الصور " + (i + 1) + " من " + imgs.length + "…");
         await send({ url: imgs[i] });
       }
+      // A saved client gets his own tracked links (client 2026-12-01): photos link and project file as binslmahre.com/f/<code>.
       if (sendMsg && msg.trim()) {
         setBusy("جارٍ إرسال التفاصيل…");
-        await send({ text: msg.trim() });
+        await send({ text: client ? await trackMessage(msg.trim(), client.id, pick.id, pick.driveLink) : msg.trim() });
       }
       if (sendDrive && pick.driveLink) {
         setBusy("جارٍ إرسال الفيديوهات والصور…");
-        await send({ text: "الفيديوهات والصور:" + String.fromCharCode(10) + pick.driveLink });
+        await send({ text: "الفيديوهات والصور:" + String.fromCharCode(10) + (client ? await trackedUrl(client.id, pick.id, "drive", pick.driveLink) : pick.driveLink) });
       }
-      if (sendPdf && pick.pdfUrl) {
+      if (sendPdf && pick.pdfUrl && client) {
+        setBusy("جارٍ إرسال ملف المشروع…");
+        await send({ text: (pdfCaption.trim() ? pdfCaption.trim() + String.fromCharCode(10) : "") + "📄 ملف المشروع:" + String.fromCharCode(10) + await trackedUrl(client.id, pick.id, "pdf", pick.pdfUrl) });
+      } else if (sendPdf && pick.pdfUrl) {
         setBusy("جارٍ إرسال ملف المشروع…");
         await send({ url: pick.pdfUrl, fileName: (pick.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
       }

@@ -11,6 +11,7 @@ import { useCrm } from "@/lib/crm/store";
 import { visibleClients, propMsg, reqsOf, OPEN_REQ, nameOf } from "@/lib/crm/logic";
 import { intl } from "@/lib/crm/util";
 import { waApi, type WaSource } from "@/lib/crm/wa";
+import { trackedUrl, trackMessage } from "@/lib/crm/track";
 import { markSent, reqSent } from "@/lib/crm/actions";
 import type { Client, Property } from "@/lib/crm/types";
 
@@ -98,11 +99,15 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
       if (phone) {
         const jid = phone + "@s.whatsapp.net";
         try {
+          // A saved client gets his own tracked links (client 2026-12-01): the photos link and the project file go as
+          // binslmahre.com/f/<code>, so the CRM knows when he opens them. A typed number gets the plain link and the file.
+          const known = w.id !== "typed";
           const parts: string[] = [];
-          if (sMsg) parts.push(propMsg(p));
-          if (sDrive && p.driveLink) parts.push("الفيديوهات والصور:" + nl + p.driveLink);
+          if (sMsg) parts.push(known ? await trackMessage(propMsg(p), w.id, p.id, p.driveLink) : propMsg(p));
+          if (sDrive && p.driveLink) parts.push("الفيديوهات والصور:" + nl + (known ? await trackedUrl(w.id, p.id, "drive", p.driveLink) : p.driveLink));
+          if (sPdf && p.pdfUrl && known) parts.push((pdfCaption.trim() ? pdfCaption.trim() + nl : "") + "📄 ملف المشروع:" + nl + await trackedUrl(w.id, p.id, "pdf", p.pdfUrl));
           if (parts.length) await waApi("/api/send", { source: source.id, jid, text: parts.join(nl + nl) });
-          if (sPdf && p.pdfUrl) {
+          if (sPdf && p.pdfUrl && !known) {
             await waApi("/api/send-media", { source: source.id, jid, url: p.pdfUrl, fileName: (p.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
           }
           ok = true;

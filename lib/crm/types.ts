@@ -43,6 +43,8 @@ export interface Client {
   interests?: Interest[];
   /** What was sent to this client per property from the CRM's «إرسال للعميل»: msg = property message, drive = photos link, pdf = project file (ISO time each). */
   sentProps?: Record<string, { msg?: string; drive?: string; pdf?: string }> | null;
+  /** Opens of the client's tracked links per property (written by the server on /f/<code>, client 2026-12-01). */
+  fileOpens?: Record<string, Partial<Record<"pdf" | "drive", { n: number; first: string; last: string }>>> | null;
   /** When the fourth-attempt WhatsApp message was sent; 48 h without a reply → «لا يوجد رد». */
   waSentAt?: string | null;
   name: string;

@@ -7,10 +7,8 @@ import { isBot, openLink } from "@/lib/track-links";
  */
 async function go(req: NextRequest, code: string, count: boolean) {
   const ua = req.headers.get("user-agent") || "";
-  let err = "";
-  const url = await openLink(code.toLowerCase(), ua, count && !isBot(ua)).catch((e) => { err = String(e?.message || e).slice(0, 200); return null; });
+  const url = await openLink(code.toLowerCase(), ua, count && !isBot(ua)).catch((e) => { console.error("track open", code, e); return null; });
   const res = NextResponse.redirect(url || new URL("/", req.url), 302);
-  if (err) res.headers.set("X-Track-Error", encodeURIComponent(err));
   res.headers.set("Cache-Control", "no-store");
   res.headers.set("X-Robots-Tag", "noindex");
   return res;
