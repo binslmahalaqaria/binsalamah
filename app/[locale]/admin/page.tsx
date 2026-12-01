@@ -136,7 +136,11 @@ export default function HomeDashboard() {
   // Only the ones due in the chosen range (client 2026-12-01: an offer whose call is in 3 days isn't today's work);
   // «الكل» lists every offer still waiting.
   const offerIn = (p: { clientId: string; sentAt: string }) => { const c = clientById.get(p.clientId); return range === "all" || (!!c && (c.nextCall ? c.nextCall <= end : p.sentAt.slice(0, 10) < t)); };
-  const props = data.proposals.filter((p) => clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status) && offerIn(p))
+  // A client with a visit today or tomorrow shows only under «مواعيد الزيارات» (client 2026-12-01: same client twice).
+  const d1 = addDays(1), inNext2 = (at?: string | null) => !!at && at.slice(0, 10) >= t && at.slice(0, 10) <= d1;
+  const visitNext = (cid: string) => inNext2(clientById.get(cid)?.visitAt) ||
+    data.viewings.some((v) => v.clientId === cid && ["مجدولة", "مؤجلة"].includes(v.status) && inNext2(v.at));
+  const props = data.proposals.filter((p) => clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status) && offerIn(p) && !visitNext(p.clientId))
     .sort((a, b) => Number(offerDue(b)) - Number(offerDue(a)) || a.sentAt.localeCompare(b.sentAt));
   // Older sends without an offer record are due follow-ups now, so they show under «متابعات اليوم».
   const offers: { c: Client; r: Request }[] = [];
