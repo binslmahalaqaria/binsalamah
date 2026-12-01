@@ -102,12 +102,19 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           // A saved client gets his own tracked links (client 2026-12-01): the photos link and the project file go as
           // binslmahre.com/f/<code>, so the CRM knows when he opens them. A typed number gets the plain link and the file.
           const known = w.id !== "typed";
-          const parts: string[] = [];
-          if (sMsg) parts.push(known ? await trackMessage(propMsg(p), w.id, p.id, p.driveLink) : propMsg(p));
-          if (sDrive && p.driveLink) parts.push("الفيديوهات والصور:" + nl + (known ? await trackedUrl(w.id, p.id, "drive", p.driveLink) : p.driveLink));
-          if (parts.length) await waApi("/api/send", { source: source.id, jid, text: parts.join(nl + nl) });
-          // The file link goes on its own, so WhatsApp shows it as a file card (cover photo, «📄 ملف المشروع … PDF»).
-          if (sPdf && p.pdfUrl && known) await waApi("/api/send", { source: source.id, jid, text: (pdfCaption.trim() ? pdfCaption.trim() + nl : "") + await trackedUrl(w.id, p.id, "pdf", p.pdfUrl) });
+          if (known) {
+            // Simple and clear (client 2026-12-01, «الملف أول ثم التفاصيل»): ① a short line and the file card, ② the
+            // photos card, ③ the full property message. Each on its own, so WhatsApp draws each link's card.
+            const short = p.title.split("|")[0].trim();
+            if (sPdf && p.pdfUrl) await waApi("/api/send", { source: source.id, jid, text: (pdfCaption.trim() || "حياك الله 🌷 هذا ملف مشروع «" + short + "»، اضغط عليه وتفتح لك كل التفاصيل 👇") + nl + await trackedUrl(w.id, p.id, "pdf", p.pdfUrl) });
+            if (sDrive && p.driveLink) await waApi("/api/send", { source: source.id, jid, text: "📸 صور وفيديو المشروع 👇" + nl + await trackedUrl(w.id, p.id, "drive", p.driveLink) });
+            if (sMsg) await waApi("/api/send", { source: source.id, jid, text: await trackMessage(propMsg(p), w.id, p.id, p.driveLink) });
+          } else {
+            const parts: string[] = [];
+            if (sMsg) parts.push(propMsg(p));
+            if (sDrive && p.driveLink) parts.push("الفيديوهات والصور:" + nl + p.driveLink);
+            if (parts.length) await waApi("/api/send", { source: source.id, jid, text: parts.join(nl + nl) });
+          }
           if (sPdf && p.pdfUrl && !known) {
             await waApi("/api/send-media", { source: source.id, jid, url: p.pdfUrl, fileName: (p.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
           }
