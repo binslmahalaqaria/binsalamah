@@ -106,9 +106,12 @@ export default function HomeDashboard() {
   // Visits: tomorrow's are confirmed today, so they stay in the day view.
   const tomorrow = range === "day" ? addDays(1) : end;
   // 1) New customers to call: no open request yet — call due today/overdue, or a new number not tried today.
-  // A client with an open interest is followed up in «متابعة الاهتمامات», not here (client 2026-11-18).
+  // A client with an open interest that is due is followed up in «متابعة الاهتمامات» (or the ads page), not here
+  // (client 2026-11-18). One whose interest is not due yet but whose call is still shows here (audit 2026-12-01:
+  // before, such a call showed nowhere).
+  const intDue = (c: Client) => (c.interests || []).some((x) => isOpenInterest(x) && !!x.followUp && x.followUp <= end);
   const newCalls = mine.filter((c) =>
-    !open(c).length && !(c.interests || []).some(isOpenInterest) && ((isActive(c) && due(c)) || (c.status === TO_CONTACT && (!c.nextCall || due(c)) && !calledToday(c)))).sort(byPrio);
+    !open(c).length && !intDue(c) && ((isActive(c) && due(c)) || (c.status === TO_CONTACT && (!c.nextCall || due(c)) && !calledToday(c)))).sort(byPrio);
   // 2) Follow-ups: customers with a request whose follow-up is due (negotiations have their own section).
   const negSt = ["تفاوض", "عربون"];
   // Each customer in one section only: offers, viewings and negotiations have their own sections below.
@@ -169,7 +172,11 @@ export default function HomeDashboard() {
   // Still elsewhere: a visit that has passed → «اتصال بعد الزيارة»; an interest on the request that is due →
   // «متابعة الاهتمامات». «الكل» also lists clients with offers waiting and no call date.
   const elsewhere = new Set([...afterViews.map((v) => v.clientId), ...reqInterests.map((p) => p.clientId)]);
-  const follow = base.filter((c) => (due(c) || (range === "all" && waitingOf.has(c.id))) && !elsewhere.has(c.id)).sort(byPrio);
+  // An offer waiting with no call date on the client counts as due 3 days after it was sent (audit 2026-12-01: 14
+  // clients had offers waiting and no date, so they never showed).
+  const back3 = (d: string) => (d.startsWith("9999") ? d : new Date(Date.parse(d + "T12:00:00Z") - 3 * 864e5).toISOString().slice(0, 10));
+  const staleOffer = (c: Client) => !c.nextCall && (waitingOf.get(c.id) || []).some((p) => p.sentAt.slice(0, 10) <= back3(end));
+  const follow = base.filter((c) => (due(c) || staleOffer(c) || (range === "all" && waitingOf.has(c.id))) && !elsewhere.has(c.id)).sort(byPrio);
 
   /* ---- attendance (checks the office location first when that rule is on) ---- */
   async function doCheck(kind: "in" | "out") {
