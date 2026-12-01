@@ -8,7 +8,8 @@ import { isBot, openLink, previewOf } from "@/lib/track-links";
  * JSON for the WhatsApp server, which draws the card when the CRM sends the link. HEAD is not counted.
  */
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const thumb = (img: string | null, w: number) => (img ? "https://www.binslmahre.com/_next/image?url=" + encodeURIComponent(img) + "&w=" + w + "&q=70" : null);
+// q must be 75: the only quality the image optimizer allows here (others answer 400).
+const thumb = (img: string | null, w: number) => (img ? "https://www.binslmahre.com/_next/image?url=" + encodeURIComponent(img) + "&w=" + w + "&q=75" : null);
 
 async function go(req: NextRequest, code: string, count: boolean) {
   code = code.toLowerCase();
