@@ -31,6 +31,12 @@ import { InterestList, ReqInterestList, dueInterests, dueReqInterests, isOpenInt
 const tempRank = (c?: Client | null) => { const i = TEMPS.indexOf((c?.temp || "") as never); return i < 0 ? TEMPS.length : i; };
 const lastCall = (c: Client) => (c.log || []).find((l) => l.type !== "طلب من الموقع");
 
+/** How far ahead the home page looks (client 2026-12-01: «فقط اللي احتاج اسويه اليوم» + a choice for the week, the
+ *  month or everything). Always opens on today. */
+type Range = "day" | "week" | "month" | "all";
+const RANGES: [Range, string][] = [["day", "اليوم"], ["week", "الأسبوع"], ["month", "الشهر"], ["all", "الكل"]];
+const RANGE_WORD: Record<Range, string> = { day: "اليوم", week: "هذا الأسبوع", month: "هذا الشهر", all: "كلها" };
+
 /**
  * One section of the home page. Closed by default so a long day stays short (client 2026-11-07): the title and count
  * show, and the button under them opens the details. Each person's choice is remembered on their device.
@@ -74,6 +80,7 @@ export default function HomeDashboard() {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [range, setRange] = useState<Range>("day");
   // My private reminders (visible to me only): shown when this page is my own work, not while looking at someone else.
   const mineOnly = !previewAs && (!data.viewAs || data.viewAs === data.uid);
   const priv = usePrivateTodos(mineOnly).list;
@@ -93,8 +100,11 @@ export default function HomeDashboard() {
   const open = (c: Client) => reqsOf(data, c);
   const byPrio = (a: Client, b: Client) => tempRank(a) - tempRank(b) || String(a.nextCall || "").localeCompare(String(b.nextCall || ""));
 
-  const due = (c: Client) => !!c.nextCall && c.nextCall <= t;
-  const tomorrow = addDays(1);
+  // Last day shown: today, a week, a month, or everything.
+  const end = range === "day" ? t : range === "week" ? addDays(7) : range === "month" ? addDays(30) : "9999-12-31";
+  const due = (c: Client) => !!c.nextCall && c.nextCall <= end;
+  // Visits: tomorrow's are confirmed today, so they stay in the day view.
+  const tomorrow = range === "day" ? addDays(1) : end;
   // 1) New customers to call: no open request yet — call due today/overdue, or a new number not tried today.
   // A client with an open interest is followed up in «متابعة الاهتمامات», not here (client 2026-11-18).
   const newCalls = mine.filter((c) =>
@@ -123,7 +133,10 @@ export default function HomeDashboard() {
   // Every offer sent and still waiting for the customer's answer, from the moment it is sent until the answer is
   // recorded (client 2026-11-15: «دايم» — it used to show only once the call date came). Ones whose call is due first.
   const offerDue = (p: { clientId: string; sentAt: string }) => { const c = clientById.get(p.clientId); return !!c && (c.nextCall ? c.nextCall <= t : p.sentAt.slice(0, 10) < t); };
-  const props = data.proposals.filter((p) => clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status))
+  // Only the ones due in the chosen range (client 2026-12-01: an offer whose call is in 3 days isn't today's work);
+  // «الكل» lists every offer still waiting.
+  const offerIn = (p: { clientId: string; sentAt: string }) => { const c = clientById.get(p.clientId); return range === "all" || (!!c && (c.nextCall ? c.nextCall <= end : p.sentAt.slice(0, 10) < t)); };
+  const props = data.proposals.filter((p) => clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status) && offerIn(p))
     .sort((a, b) => Number(offerDue(b)) - Number(offerDue(a)) || a.sentAt.localeCompare(b.sentAt));
   // Older sends without an offer record are due follow-ups now, so they show under «متابعات اليوم».
   const offers: { c: Client; r: Request }[] = [];
@@ -146,14 +159,14 @@ export default function HomeDashboard() {
   const neg = reqsMine(negSt).filter((x) => due(x.c));
   // 6) Tasks due today or overdue (plus new undated ones until seen); overdue first, by priority within.
   const prioRank = (x: Task) => -PRIO.indexOf((x.priority || "عادية") as never);
-  const tasks = visibleTasks(data).filter((x) => !x.done && (x.due ? x.due <= t : x.seen === false))
+  const tasks = visibleTasks(data).filter((x) => !x.done && (x.due ? x.due <= end : x.seen === false))
     .sort((a, b) => Number(!!b.due && b.due < t) - Number(!!a.due && a.due < t) || prioRank(a) - prioRank(b) || String(a.due || "").localeCompare(String(b.due || "")));
-  const privDue = mineOnly ? priv.filter((x) => !x.done && x.due && x.due <= t).sort((a, b) => ((a.due || "") + (a.time || "")).localeCompare((b.due || "") + (b.time || ""))) : [];
+  const privDue = mineOnly ? priv.filter((x) => !x.done && x.due && x.due <= end).sort((a, b) => ((a.due || "") + (a.time || "")).localeCompare((b.due || "") + (b.time || ""))) : [];
   const overdueTasks = tasks.filter((x) => x.due && x.due < t).length + privDue.filter((x) => x.due && x.due < t).length;
 
   // Ad interests are followed up only in «اهتمامات الإعلان» (client 2026-11-15), not on the home call list.
-  const interests = dueInterests(data, true);
-  const reqInterests = dueReqInterests(data); // interests on a request whose check-back date has come
+  const interests = dueInterests(data, true, "site", end);
+  const reqInterests = dueReqInterests(data, end); // interests on a request whose check-back date has come
   const interestCount = new Set([...interests.map(({ c }) => c.id), ...reqInterests.map((p) => p.clientId)]).size;
 
   // «متابعات اليوم»: a due call that no other section already covers (client 2026-11-19: «قسمين نفس الشيء بتخلط»).
@@ -280,7 +293,7 @@ export default function HomeDashboard() {
   return (
     <>
       <PageHeader title={(new Date().getHours() < 12 ? "☀️ صباح الخير" : "🌙 مساء الخير") + (me.name ? "، " + me.name.trim().split(/\s+/)[0] : "")}
-        sub={weekdayLong(new Date()) + " — كل ما عليك اليوم بالترتيب"} action={attBar} />
+        sub={weekdayLong(new Date()) + " — كل ما عليك " + RANGE_WORD[range] + " بالترتيب"} action={attBar} />
 
       {fresh.length > 0 && (
         <div className="mb-2 rounded-xl bg-[var(--crm-gold-soft)] px-3.5 py-2.5 text-sm">
@@ -321,6 +334,14 @@ export default function HomeDashboard() {
         <span className="text-[12px] text-[var(--crm-ink-3)]">تُحسب المكالمات المسجّلة فقط (رد، لم يرد، مشغول…)، ولا تُحسب رسائل الواتساب.</span>
       </div>
 
+      {/* Range: today (default), week, month, everything. */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="المدة">
+        {RANGES.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={range === k} className={"crm-btn sm" + (range === k ? " primary" : "")} onClick={() => setRange(k)}>{label}</button>
+        ))}
+        {range !== "day" && <span className="text-[12.5px] text-[var(--crm-ink-3)]">يعرض المتأخر وكل شي موعده {range === "all" ? "قدام" : "إلى " + relDay(end)}</span>}
+      </div>
+
       {/* Today at a glance (client 2026-11-15): one chip per section with work in it; a tap opens that section. */}
       {(() => {
         const secs: [number, string, number][] = [
@@ -338,7 +359,7 @@ export default function HomeDashboard() {
               }}>
                 <b className="num">{c}</b> {label}
               </button>
-            )) : <span className="text-sm text-[var(--crm-ink-2)]">✅ ما عندك شي متأخر اليوم.</span>}
+            )) : <span className="text-sm text-[var(--crm-ink-2)]">✅ ما عندك شي {range === "day" ? "متأخر اليوم" : RANGE_WORD[range]}.</span>}
           </div>
         );
       })()}
@@ -409,7 +430,7 @@ export default function HomeDashboard() {
         })}
       </Section>
 
-      <Section n={5} title="متابعات اليوم" count={follow.length} hint="عملاء حان موعد الاتصال بهم — سجّل نتيجة الاتصال">
+      <Section n={5} title={range === "day" ? "متابعات اليوم" : "المتابعات"} count={follow.length} hint="عملاء حان موعد الاتصال بهم — سجّل نتيجة الاتصال">
         {follow.map((c) => {
           const r = open(c)[0];
           return reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, reqId: r.id })}>تسجيل المتابعة</button>, true, false, followMessage(c, r));

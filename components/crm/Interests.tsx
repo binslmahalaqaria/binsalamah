@@ -78,9 +78,10 @@ export const reqInterestOffers = (d: CrmData, clientId?: string) =>
     .sort((a, b) => String(b.updatedAt || b.sentAt).localeCompare(String(a.updatedAt || a.sentAt)));
 
 /** Of those, the ones whose check-back date has come. */
-export const dueReqInterests = (d: CrmData) => {
+/** `until`: last day to include (default today; the home page's week/month view passes a later day). */
+export const dueReqInterests = (d: CrmData, until = today()) => {
   // Same queue as dueInterests(d, true): a manager's home page and badges count their own clients only.
-  const t = today(), mine = new Set(workClients(d).map((c) => c.id));
+  const t = until, mine = new Set(workClients(d).map((c) => c.id));
   return reqInterestOffers(d).filter((p) => mine.has(p.clientId) && !!p.followUp && p.followUp <= t);
 };
 /** How many clients to check back with today (interests and interests on a request), for the red badges. */
@@ -133,8 +134,8 @@ export function ReqInterestList({ items }: { items: Proposal[] }) {
 }
 
 /** Open interests whose follow-up is due today or overdue, oldest date first. */
-export const dueInterests = (d: CrmData, work = false, kind: InterestKind = "site") => {
-  const t = today();
+export const dueInterests = (d: CrmData, work = false, kind: InterestKind = "site", until = today()) => {
+  const t = until;
   return interestItems(d, work, kind).filter(({ x }) => isOpenInterest(x) && !!x.followUp && x.followUp <= t)
     .sort((a, b) => String(a.x.followUp).localeCompare(String(b.x.followUp)));
 };
