@@ -33,7 +33,7 @@ export function Hero({ slides }: { slides: Offer[] }) {
   const n = BACKGROUNDS.length;
   useEffect(() => {
     if (n < 2) return;
-    const id = setInterval(() => setI((x) => (x + 1) % n), 6000);
+    const id = setInterval(() => setI((x) => (x + 1) % n), 7000);
     return () => clearInterval(id);
   }, [n]);
   const cur = slides.length ? slides[i % slides.length] : null;
@@ -41,9 +41,11 @@ export function Hero({ slides }: { slides: Offer[] }) {
   return (
     <section className="relative isolate flex min-h-[100svh] overflow-hidden bg-navy text-cream">
       {BACKGROUNDS.map(({ src, pos }, k) => (
+        // No arrows or dots (client 2026-12-01: «ابيها تتحرك هي من نفسها»): each photo cross-fades in and slowly zooms
+        // for its whole turn, a calm Ken Burns motion.
         // eslint-disable-next-line @next/next/no-img-element
         <img key={src} src={src} alt="" aria-hidden fetchPriority={k ? "low" : "high"} loading={k ? "lazy" : "eager"} style={{ objectPosition: pos }}
-          className={"absolute inset-0 -z-20 h-full w-full object-cover transition-[opacity,transform] duration-[1500ms] " + (k === i ? "scale-105 opacity-100" : "scale-100 opacity-0")} />
+          className={"absolute inset-0 -z-20 h-full w-full object-cover motion-safe:transition-[opacity,transform] motion-safe:ease-out " + (k === i ? "scale-[1.12] opacity-100 [transition-duration:1800ms,8000ms]" : "scale-100 opacity-0 [transition-duration:1800ms,1800ms]")} />
       ))}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/75 via-black/35 to-black/85" />
 
@@ -64,13 +66,6 @@ export function Hero({ slides }: { slides: Offer[] }) {
           <p className="mt-2 line-clamp-2 text-sm text-cream/75">{ar ? cur.description_ar : cur.description_en || cur.description_ar}</p>
           <span className="mt-3 inline-block text-sm font-medium text-gold">{t("details")} ←</span>
         </Link>
-      )}
-      {n > 1 && (
-        <div className="absolute bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-3">
-          <button type="button" aria-label="السابق" onClick={() => setI((i - 1 + n) % n)} className="grid h-10 w-10 place-items-center rounded-full bg-cream/15 text-lg hover:bg-cream/30">‹</button>
-          {BACKGROUNDS.map((b, k) => <button key={b.src} type="button" aria-label={String(k + 1)} onClick={() => setI(k)} className={"h-1.5 rounded-full transition-all " + (k === i ? "w-6 bg-cream" : "w-1.5 bg-cream/50")} />)}
-          <button type="button" aria-label="التالي" onClick={() => setI((i + 1) % n)} className="grid h-10 w-10 place-items-center rounded-full bg-cream/15 text-lg hover:bg-cream/30">›</button>
-        </div>
       )}
     </section>
   );

@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-12-01** — **Home hero: no arrows or dots, slow zoom.** Client: «ما ابي ازرار اغير ابيها تتحرك هي من نفسها». components/site/Hero.tsx drops the ‹ › buttons and dots; photos change on their own every 7 s, cross-fading over 1.8 s while the current one slowly zooms to 1.12 over 8 s (Ken Burns; off with reduced motion). New, more upscale photos are pending the client's choice.
 - **2026-12-01** — **A client who was sent something must have a call date.** Client: «فقط العملاء اللي طلب جديد وما انرسل له اي شيء اللي بدون موعد، اي عميل عنده تفاصيل مرسلة لازم اجباري تحدد موعد». New `mustCall(d, clientId)` (`lib/crm/logic.ts`): an open request at «أرسلنا خيارات» / «تفاوض» / «عربون», or an offer still open (أُرسل، بانتظار الرد، مهتم، تم تحديد معاينة) on an open request. Enforced:
   - `applyUpdate0`: a send («تم إرسال الموقع / التفاصيل») or any update on such a client with no date gets 3 days and `noCall` false, unless the result closes the client (a `UPD` status such as «غير مهتم»). This covers «تم إرسال عروض», `reqSent` and `markSent`, which used to honour «بدون موعد».
   - `clearNextCall` refuses such a client.
