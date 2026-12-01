@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-12-01** — **WhatsApp: every number dropped with 405; announce the live WhatsApp Web version.** Client: «ليش الواتس اب تعطل». `/api/sources` showed all sources «reconnecting», `lastClose` 405 «Connection Failure» since about 06:15 UTC. Cause: WhatsApp stopped accepting the version Baileys announces (its version file had 2.3000.1043857760; web.whatsapp.com had 1056653580). New `waVersion()` in `wa-server/server.mjs` reads `client_revision` from `https://web.whatsapp.com/sw.js` (the service-worker fetch headers are needed, else 400), cached 1 h, falling back to `fetchLatestBaileysVersion`. Affects every linked number.
 - **2026-11-30** — **«🚫 لا ترسل له متابعة» per offer or interest.** Client: the automatic message goes once, but a client may already have been called, so he wants a button beside the client to stop it. New `components/crm/AutoFollowTag.tsx` on offer rows (`ProposalRow`) and interest rows (`InterestRow`):
   - While the follow-up is still waiting and the feature is on, it shows «🚫 لا ترسل له متابعة».
   - Pressing it calls `skipFollow` (`lib/crm/auto-follow.ts`), which sets `autoFollowAt` plus the new `autoFollowSkip: true` on the proposal or interest, so `dueFollows` skips it.

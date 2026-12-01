@@ -37,6 +37,31 @@ const SESS = path.join(DATA, "sessions");
 const SOURCES_FILE = path.join(DATA, "sources.json");
 fs.mkdirSync(SESS, { recursive: true });
 
+/**
+ * WhatsApp Web version to announce. WhatsApp refuses an old one with 405 «Connection Failure» (2026-12-01: every number
+ * dropped). Baileys' own version file lags behind, so read the live revision from web.whatsapp.com first (cached 1 h),
+ * then fall back to Baileys' file, then the library default.
+ */
+let waVer = { v: null, at: 0 };
+async function waVersion() {
+  if (waVer.v && Date.now() - waVer.at < 3600e3) return waVer.v;
+  try {
+    const r = await fetch("https://web.whatsapp.com/sw.js", {
+      // Without the service-worker fetch headers WhatsApp answers 400.
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "*/*", "Accept-Language": "en-US,en;q=0.9",
+        "Sec-Fetch-Dest": "serviceworker", "Sec-Fetch-Mode": "same-origin", "Sec-Fetch-Site": "same-origin", "Service-Worker": "script",
+      },
+      signal: AbortSignal.timeout(10e3),
+    });
+    const m = (await r.text()).match(/client_revision\\?["']?\s*:\s*(\d+)/);
+    if (m) { waVer = { v: [2, 3000, Number(m[1])], at: Date.now() }; console.log("WA web version", waVer.v.join(".")); return waVer.v; }
+  } catch (e) { console.warn("WA web version fetch failed:", e?.message); }
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  return version;
+}
+
 function envFromDotLocal(key) {
   try {
     const txt = fs.readFileSync(path.join(DIR, "..", ".env.local"), "utf8");
@@ -299,7 +324,7 @@ function makeSession(src) {
   s.connect = async () => {
     if (s.stopped) return;
     const { state: auth, saveCreds } = await useMultiFileAuthState(path.join(dir, "auth"));
-    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+    const version = await waVersion();
     const sock = makeWASocket({
       auth, version, logger: log,
       // "Desktop" identities (Mac OS / Windows) get refused by WhatsApp with 428 on this library version, so keep the default.
