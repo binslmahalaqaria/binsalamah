@@ -8,9 +8,9 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
-import { visibleClients, propMsg, reqsOf, OPEN_REQ } from "@/lib/crm/logic";
+import { visibleClients, propMsg, reqsOf, OPEN_REQ, nameOf } from "@/lib/crm/logic";
 import { intl } from "@/lib/crm/util";
-import { seesAllOf, waApi, type WaSource } from "@/lib/crm/wa";
+import { waApi, type WaSource } from "@/lib/crm/wa";
 import { markSent, reqSent } from "@/lib/crm/actions";
 import type { Client, Property } from "@/lib/crm/types";
 
@@ -22,21 +22,27 @@ const KIND_AR: Record<Kind, string> = { msg: "الرسالة", drive: "الفي�
 
 /** `client` fixes the recipient (from a request's matching list); `reqId` also records the offer on that request. */
 export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Property; onClose: () => void; client?: Client; reqId?: string; onSent?: () => void }) {
-  const { data, toast } = useCrm();
+  const { data, toast, settings } = useCrm();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<Who[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<{ name: string; ok: boolean; why?: string }[] | null>(null);
-  const [source, setSource] = useState<WaSource | null | undefined>(undefined); // undefined = still checking, null = none connected
+  const [opens, setOpens] = useState<WaSource[] | null | undefined>(undefined); // undefined = still checking, null = server unreachable
 
   useEffect(() => {
     waApi<{ sources: WaSource[] }>("/api/sources")
-      .then((r) => {
-        const open = r.sources.filter((s) => s.status === "open");
-        setSource(open.find((s) => seesAllOf(s, data.uid || "", data.isMgr)) || open[0] || null);
-      })
-      .catch(() => setSource(null));
-  }, [data.uid, data.isMgr]);
+      .then((r) => setOpens(r.sources.filter((s) => s.status === "open")))
+      .catch(() => setOpens(null));
+  }, []);
+
+  // Sent from the number of the client's employee, never a colleague's (client 2026-12-01: «يوزر عبدالعزيز يرسل برقم
+  // عبدالعزيز مب فيصل»): the number chosen for that employee in الإعدادات → «رقم كل موظف», else the number they linked
+  // as their own. A typed number (no saved client) goes from the signed-in user's number.
+  const ownerOf = (w: Who) => (w.id !== "typed" && data.clients.find((c) => c.id === w.id)?.assignee) || data.uid || "";
+  const srcFor = (w: Who): WaSource | null => {
+    const uid = ownerOf(w), pick = settings.autoFollow?.numbers?.[uid];
+    return (opens || []).find((s) => s.id === pick) || (opens || []).find((s) => s.ownerUid && s.ownerUid === uid) || null;
+  };
 
   const clients = useMemo(() => {
     const t = q.trim();
@@ -72,7 +78,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
   const gotLine = (id: string) => (["msg", "drive", "pdf"] as Kind[]).filter((k) => sentOf(id)[k]).map((k) => KIND_AR[k]).join(" + ");
 
   async function sendNow() {
-    if (!recipients.length || !source) return;
+    if (!recipients.length || !opens) return;
     const allKinds = ([withMsg && "msg", withDrive && p.driveLink && "drive", withPdf && p.pdfUrl && "pdf"].filter(Boolean)) as Kind[];
     const results: { name: string; ok: boolean; why?: string }[] = [];
     for (let i = 0; i < recipients.length; i++) {
@@ -85,6 +91,8 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
       const kinds = allKinds.filter((k) => !got[k]);
       const skipped = allKinds.filter((k) => got[k]);
       if (!kinds.length) { results.push({ name: w.name, ok: false, why: "أُرسل له سابقاً: " + skipped.map((k) => KIND_AR[k]).join(" + ") }); continue; }
+      const source = srcFor(w);
+      if (!source) { results.push({ name: w.name, ok: false, why: "رقم " + nameOf(data, ownerOf(w)) + " غير مربوط في واتساب النظام" }); continue; }
       const sMsg = kinds.includes("msg"), sDrive = kinds.includes("drive"), sPdf = kinds.includes("pdf");
       if (phone) {
         const jid = phone + "@s.whatsapp.net";
@@ -143,7 +151,17 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
         ) : (
           <div className="grid content-start gap-2 overflow-y-auto p-3">
             <span className="text-[13px] text-[var(--crm-ink-2)]">حدّد ما تريد إرساله، ثم اختر حتى {MAX} عملاء — يصل على واتساب كل واحد مباشرة.</span>
-            {source === null && <span className="rounded-lg bg-[var(--crm-warn-soft)] p-2 text-[13px] text-[var(--crm-warn)]">واتساب الشركة غير متصل الآن.</span>}
+            {opens === null && <span className="rounded-lg bg-[var(--crm-warn-soft)] p-2 text-[13px] text-[var(--crm-warn)]">واتساب النظام غير متصل الآن.</span>}
+            {/* From which number each chosen client gets it. */}
+            {opens && recipients.length > 0 && (
+              <div className="grid gap-1 text-[13px]">
+                {recipients.map((w) => { const s = srcFor(w); return (
+                  <span key={w.key} className={s ? "text-[var(--crm-ink-2)]" : "rounded-lg bg-[var(--crm-warn-soft)] px-2 py-1 text-[var(--crm-warn)]"}>
+                    {w.name}: {s ? "يُرسل من «" + s.label + "»" : "رقم " + nameOf(data, ownerOf(w)) + " غير مربوط — اربطه من صفحة الواتساب"}
+                  </span>
+                ); })}
+              </div>
+            )}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={withMsg} onChange={(e) => setWithMsg(e.target.checked)} /> رسالة العقار</label>
               <label className={"flex items-center gap-1.5 " + (p.driveLink ? "" : "opacity-50")}><input type="checkbox" disabled={!p.driveLink} checked={withDrive && !!p.driveLink} onChange={(e) => setWithDrive(e.target.checked)} /> الفيديوهات والصور (درايف){!p.driveLink && " — غير مضاف"}</label>
@@ -184,7 +202,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           {busy && <span className="me-auto text-[13px] text-[var(--crm-ink-3)]">{busy}</span>}
           {done
             ? <button type="button" className="crm-btn primary" onClick={close}>تم</button>
-            : <button type="button" className="crm-btn primary" disabled={!!busy || !recipients.length || !source || !anything} onClick={sendNow}>إرسال{recipients.length > 1 ? " إلى " + recipients.length + " عملاء" : recipients.length === 1 ? " إلى " + recipients[0].name : ""}</button>}
+            : <button type="button" className="crm-btn primary" disabled={!!busy || !recipients.length || !opens || !recipients.some((w) => srcFor(w)) || !anything} onClick={sendNow}>إرسال{recipients.length > 1 ? " إلى " + recipients.length + " عملاء" : recipients.length === 1 ? " إلى " + recipients[0].name : ""}</button>}
         </div>
       </div>
     </div>
