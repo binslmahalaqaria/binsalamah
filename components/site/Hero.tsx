@@ -18,6 +18,8 @@ import type { Offer } from "@/lib/types";
  * important part in frame when the photo is cropped.
  */
 const BACKGROUNDS = [
+  // Diriyah, chosen by the client 2026-12-01 (Unsplash licence), shown first.
+  { src: "/hero/riyadh-diriyah.jpg", pos: "center 55%" },
   { src: "/hero/riyadh-aerial-1.jpg", pos: "center 80%" },
   { src: "/hero/riyadh-5.jpg", pos: "center 60%" },
   { src: "/hero/riyadh-3.jpg", pos: "center 55%" },

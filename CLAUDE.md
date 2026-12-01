@@ -419,6 +419,7 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-12-01** — **Home hero: Diriyah photo added first.** Client: «خلها حتى في الموقع الرئيسي». `riyadh-diriyah.jpg` is the first of the hero photos; the rest and the motion (6 s, arrows and dots) are as before today.
 - **2026-12-01** — **Staff login page: Diriyah photo behind the sign-in box.** Client chose photo 11 (Diriyah, Unsplash licence) «في النظام». `public/hero/riyadh-diriyah.jpg` fills the background of `/admin/login` under a 45% dark layer; the box is unchanged. The public site's hero is not affected.
 - **2026-12-01** — **Home hero reverted to before today.** Client: «رجعه لقبل التعديل قبل اليوم». `components/site/Hero.tsx` is back to commit 728a45d (the earlier photos every 6 s, with the ‹ › arrows and dots), and the five new Riyadh photos were removed. The two hero entries below (new photos; no arrows, slow zoom) no longer apply.
 - **2026-12-01** — **Home hero: new Riyadh photos.** Client asked for more upscale photos that «تعكس الرياض». Chose from Unsplash (free licence) and the client approved five, self-hosted in `public/hero`: the skyline at night, Kingdom Centre at dusk, KAFD metro station at night, Kingdom Centre and the boulevard at night, Diriyah. A wavy mask transition was tried locally and dropped («حركة تغير الصور مب حلوة»); the motion stays as earlier today (cross-fade, slow zoom, no arrows). The old photos stay in the folder, unused.
