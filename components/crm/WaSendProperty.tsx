@@ -50,16 +50,16 @@ export function WaSendProperty({ client, onClose, send }: {
     setPdfCaption(p.pdfCaption || "");
   };
 
-  // Each thing goes to a client once (details + photos, photos link, file): what he already got is not sent again.
+  // What he already got can be sent again (client 2026-12-01); a warning says it was sent before.
   const got = (pick && client?.sentProps?.[pick.id]) || {};
   const gotMsg = !!got.msg, gotDrive = !!got.drive, gotPdf = !!got.pdf;
-  const sendMsg = !gotMsg && (imgs.length > 0 || !!msg.trim());
-  const sendDrive = withDrive && !gotDrive && !!pick?.driveLink;
-  const sendPdf = withPdf && !gotPdf && !!pick?.pdfUrl;
+  const sendMsg = imgs.length > 0 || !!msg.trim();
+  const sendDrive = withDrive && !!pick?.driveLink;
+  const sendPdf = withPdf && !!pick?.pdfUrl;
 
   async function go() {
     if (!pick) return;
-    if (!sendMsg && !sendDrive && !sendPdf) return toast("تعذّر الإرسال: أُرسل لهذا العميل سابقاً");
+    if (!sendMsg && !sendDrive && !sendPdf) return toast("اختر شي ترسله");
     try {
       for (let i = 0; i < (sendMsg ? imgs.length : 0); i++) {
         setBusy("جارٍ إرسال الصور " + (i + 1) + " من " + imgs.length + "…");
@@ -132,18 +132,18 @@ export function WaSendProperty({ client, onClose, send }: {
                 </div>
               </div>
             ) : <span className="text-[13px] text-[var(--crm-ink-3)]">لا توجد صور لهذا العقار — تُرسل التفاصيل فقط.</span>}
-            {gotMsg && <span className="rounded-lg bg-[var(--crm-warn-soft)] p-2 text-[13px] text-[var(--crm-warn)]">التفاصيل والصور أُرسلت لهذا العميل سابقاً ولن تُعاد — يمكنك إرسال الرابط أو الملف فقط.</span>}
+            {(gotMsg || gotDrive || gotPdf) && <span className="rounded-lg bg-[var(--crm-warn-soft)] p-2 text-[13px] text-[var(--crm-warn)]">⚠️ تم إرسال هذا العقار للعميل قبل ({[gotMsg && "التفاصيل", gotDrive && "رابط الصور", gotPdf && "الملف"].filter(Boolean).join(" + ")}) — إذا ضغطت إرسال بينرسل له مرة ثانية.</span>}
             <div className="crm-field">
               <label>نص الرسالة (يمكنك تعديله)</label>
               <textarea rows={8} value={msg} onChange={(e) => setMsg(e.target.value)} />
             </div>
             {(pick.pdfUrl || pick.driveLink) && (
               <div className="flex flex-wrap gap-4 text-[13.5px]">
-                {pick.pdfUrl && <label className="flex items-center gap-1.5"><input type="checkbox" disabled={gotPdf} checked={withPdf && !gotPdf} onChange={(e) => setWithPdf(e.target.checked)} /> 📄 إرفاق ملف المشروع (PDF){gotPdf && " — أُرسل سابقاً"}</label>}
-                {pick.driveLink && <label className="flex items-center gap-1.5"><input type="checkbox" disabled={gotDrive} checked={withDrive && !gotDrive} onChange={(e) => setWithDrive(e.target.checked)} /> 🔗 إرسال الفيديوهات والصور (درايف){gotDrive && " — أُرسل سابقاً"}</label>}
+                {pick.pdfUrl && <label className="flex items-center gap-1.5"><input type="checkbox" checked={withPdf} onChange={(e) => setWithPdf(e.target.checked)} /> 📄 إرفاق ملف المشروع (PDF){gotPdf && " — أُرسل سابقاً"}</label>}
+                {pick.driveLink && <label className="flex items-center gap-1.5"><input type="checkbox" checked={withDrive} onChange={(e) => setWithDrive(e.target.checked)} /> 🔗 إرسال الفيديوهات والصور (درايف){gotDrive && " — أُرسل سابقاً"}</label>}
               </div>
             )}
-            {withPdf && !gotPdf && !!pick.pdfUrl && <input placeholder="نص مع الملف (اختياري)" value={pdfCaption} onChange={(e) => setPdfCaption(e.target.value)} />}
+            {withPdf && !!pick.pdfUrl && <input placeholder="نص مع الملف (اختياري)" value={pdfCaption} onChange={(e) => setPdfCaption(e.target.value)} />}
             {pick.videoLink && <span className="text-[12.5px] text-[var(--crm-ink-3)]">رابط الفيديو موجود داخل النص.</span>}
           </div>
         )}

@@ -58,6 +58,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
   const toggle = (w: Who) => {
     if (has(w.key)) return setSel(sel.filter((x) => x.key !== w.key));
     if (sel.length >= MAX) return toast("الحد الأقصى " + MAX + " عملاء في المرة الواحدة");
+    if (w.id !== "typed" && gotLine(w.id)) toast("⚠️ " + w.name + ": تم إرساله له قبل (" + gotLine(w.id) + ")");
     setSel([...sel, w]);
   };
   const recipients: Who[] = client ? [{ key: client.id, id: client.id, name: client.name, phone: String(client.phone || "") }] : sel;
@@ -86,11 +87,11 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
       setBusy("جارٍ الإرسال " + (i + 1) + " من " + recipients.length + " — " + w.name + "…");
       const phone = intl(w.phone);
       let ok = false;
-      // Each thing goes to a client once (message, photos link, file): what he already received is skipped; nothing left = refused.
+      // What he already received is sent again (client 2026-12-01: «اقدر ارسله حتى لو انرسل له قبل»); he was warned
+      // before sending (okToResend, and the «أُرسل له سابقاً» line here) and the result says it was a re-send.
       const got = sentOf(w.id);
-      const kinds = allKinds.filter((k) => !got[k]);
-      const skipped = allKinds.filter((k) => got[k]);
-      if (!kinds.length) { results.push({ name: w.name, ok: false, why: "أُرسل له سابقاً: " + skipped.map((k) => KIND_AR[k]).join(" + ") }); continue; }
+      const kinds = allKinds;
+      const again = allKinds.filter((k) => got[k]);
       const source = srcFor(w);
       if (!source) { results.push({ name: w.name, ok: false, why: "رقم " + nameOf(data, ownerOf(w)) + " غير مربوط في واتساب النظام" }); continue; }
       const sMsg = kinds.includes("msg"), sDrive = kinds.includes("drive"), sPdf = kinds.includes("pdf");
@@ -120,7 +121,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           }
         } catch { /* reported below */ }
       }
-      results.push({ name: w.name, ok, why: ok && skipped.length ? "لم يُعد إرسال: " + skipped.map((k) => KIND_AR[k]).join(" + ") + " (أُرسل سابقاً)" : undefined });
+      results.push({ name: w.name, ok, why: ok && again.length ? "أُعيد إرسال: " + again.map((k) => KIND_AR[k]).join(" + ") + " (كان مرسل له قبل)" : undefined });
       if (i < recipients.length - 1) await sleep(2000); // a short gap between people, like a person would
     }
     setBusy(null);
@@ -168,7 +169,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
               <label className={"flex items-center gap-1.5 " + (p.pdfUrl ? "" : "opacity-50")}><input type="checkbox" disabled={!p.pdfUrl} checked={withPdf && !!p.pdfUrl} onChange={(e) => setWithPdf(e.target.checked)} /> ملف المشروع PDF{!p.pdfUrl && " — غير مرفوع"}</label>
             </div>
             {withPdf && !!p.pdfUrl && <input placeholder="نص مع الملف (اختياري)" value={pdfCaption} onChange={(e) => setPdfCaption(e.target.value)} />}
-            {client ? <b className="text-[14px]">إلى: {client.name} <span className="num font-normal text-[var(--crm-ink-3)]" dir="ltr">{client.phone}</span>{gotLine(client.id) && <span className="block text-[12px] font-normal text-[var(--crm-ink-3)]">أُرسل له سابقاً: {gotLine(client.id)} — لن يُعاد إرساله</span>}</b> : (
+            {client ? <b className="text-[14px]">إلى: {client.name} <span className="num font-normal text-[var(--crm-ink-3)]" dir="ltr">{client.phone}</span>{gotLine(client.id) && <span className="mt-1 block rounded-lg bg-[var(--crm-warn-soft)] px-2 py-1 text-[12.5px] text-[var(--crm-warn)]">⚠️ تم إرساله له قبل: {gotLine(client.id)} — إذا ضغطت إرسال بينرسل له مرة ثانية</span>}</b> : (
               <>
                 {sel.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -189,7 +190,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
                 {clients.length ? clients.map((c) => (
                   <button key={c.id} type="button" onClick={() => toggle({ key: c.id, id: c.id, name: c.name, phone: String(c.phone || "") })}
                     className={"flex items-center justify-between gap-2 rounded-lg border p-2 text-start " + (has(c.id) ? "border-[#00a884] bg-[#e7fce3]" : "border-[var(--crm-line)] hover:bg-[var(--crm-surface-2)]")}>
-                    <b className="truncate text-[14px]">{has(c.id) ? "✓ " : ""}{c.name}{gotLine(c.id) && <span className="ms-2 text-[11.5px] font-normal text-[var(--crm-ink-3)]">أُرسل له: {gotLine(c.id)}</span>}</b>
+                    <b className="truncate text-[14px]">{has(c.id) ? "✓ " : ""}{c.name}{gotLine(c.id) && <span className="ms-2 rounded-full bg-[var(--crm-warn-soft)] px-1.5 text-[11.5px] font-normal text-[var(--crm-warn)]">⚠️ تم إرساله قبل: {gotLine(c.id)}</span>}</b>
                     <span className="num text-[12.5px] text-[var(--crm-ink-3)]" dir="ltr">{c.phone}</span>
                   </button>
                 )) : !typedPhone && <p className="m-0 py-6 text-center text-[var(--crm-ink-3)]">لا يوجد عميل بهذا الاسم. اكتب رقم الجوال للإرسال مباشرة.</p>}
