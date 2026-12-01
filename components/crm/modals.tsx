@@ -5,10 +5,10 @@ import { useMemo, useState } from "react";
 import { clock } from "@/lib/crm/util";
 import { useCrm } from "@/lib/crm/store";
 import { useRouter } from "@/i18n/navigation";
-import { CALL_AFTER, CONTRACT, GOALK, REQ_TONE, SOLD_ST, UPD, lbl } from "@/lib/crm/constants";
+import { CALL_AFTER, CONTRACT, GOALK, REQ_TONE, SENT_T, SOLD_ST, UPD, lbl } from "@/lib/crm/constants";
 import {
   clientById, comm, goalOf, match, matchesForReq, members, nameOf, OPEN_REQ, propById, propMsg, propSummary,
-  unitsOf, visibleRequests, can } from "@/lib/crm/logic";
+  unitsOf, visibleRequests, can, mustCall } from "@/lib/crm/logic";
 import {
   addInterests, applyUpdate, interestOnRequest, scheduleInterestViewing, recordSends, recordUnlisted, advanceOnSend, setReqStage, cancelSale, cancelViewing, deleteAttendance, postponeViewing, reqSent, saveAttendance, saveClose, scheduleViewing, transferRequest, viewingResult, write,
 } from "@/lib/crm/actions";
@@ -60,8 +60,11 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
   const [type, setType] = useState(t0 || "");
   // A customer with a request gets a call date only after options are sent or a visit; a new number keeps the usual retry.
   const hasReq = !!c && data.requests.some((r) => r.clientId === c.id && !["تم البيع", "ملغي"].includes(r.status || "جديد"));
-  const defNext = (k: string) => (hasReq && !CALL_AFTER.includes(k) ? "none" : String(UPD.find((u) => u.k === k)?.n ?? (hasReq ? "none" : 3)));
-  const [next, setNext] = useState(t0 ? defNext(t0) : hasReq ? "none" : "3");
+  // A client who was sent something must keep a call date (client 2026-12-01): no «بدون موعد», 3 days by default.
+  const sentBefore = !!c && mustCall(data, c.id);
+  const noDateOk = (k: string) => !sentBefore && !SENT_T.includes(k);
+  const defNext = (k: string) => (hasReq && noDateOk(k) && !CALL_AFTER.includes(k) ? "none" : String(UPD.find((u) => u.k === k)?.n ?? (hasReq && noDateOk(k) ? "none" : 3)));
+  const [next, setNext] = useState(t0 ? defNext(t0) : hasReq && !sentBefore ? "none" : "3");
   // Once the employee picks a date option it stays; changing the result no longer resets it.
   const [picked, setPicked] = useState(false);
   const [date, setDate] = useState("");
@@ -172,7 +175,13 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
       {(
         <>
           <div className="crm-sec mb-2">الاتصال القادم</div>
-          <RadioChips options={[["1", "غداً"], ["3", "بعد 3 أيام"], ["7", "بعد أسبوع"], ["date", "تاريخ محدد"], ["none", "بدون موعد"]]} value={next} onChange={(v) => { setNext(v); setPicked(true); }} />
+          {/* «بدون موعد» only while nothing was sent (or the result closes the client). */}
+          {(() => { const noneOk = noDateOk(type) || !!u?.status; const v0 = !noneOk && next === "none" ? "3" : next; return (
+            <>
+              <RadioChips options={[["1", "غداً"], ["3", "بعد 3 أيام"], ["7", "بعد أسبوع"], ["date", "تاريخ محدد"], ...(noneOk ? [["none", "بدون موعد"] as [string, string]] : [])]} value={v0} onChange={(v) => { setNext(v); setPicked(true); }} />
+              {!noneOk && <p className="crm-hint mt-1">انرسل له عرض — لازم تحدد موعد متابعة.</p>}
+            </>
+          ); })()}
           {next === "date" && <input type="date" className="mt-2" min={today()} value={date} onChange={(e) => setDate(e.target.value)} />}
         </>
       )}
@@ -295,7 +304,7 @@ function ViewResultModal({ viewingId }: { viewingId: string }) {
         <button type="button" className="crm-btn primary" onClick={async () => {
           if (!res) return toast("اختر رأي العميل");
           if (next === "date" && !day) return toast("اختر تاريخ المتابعة");
-          await viewingResult(data, v, res, fb.trim(), next === "none" ? null : next === "date" ? day : addDays(+next));
+          await viewingResult(data, v, res, fb.trim(), next === "none" && (res === "unsuitable" || !mustCall(data, v.clientId)) ? null : next === "date" ? day : next === "none" ? addDays(3) : addDays(+next));
           if (!v.requestId) {
             toast(res === "unsuitable" ? "سُجّل الانطباع وانقفل الاهتمام" : "سُجّل الانطباع في اهتمامه");
             // Suitable after visiting an interest: the next step is a request, so offer it (client 2026-11-10).
@@ -317,7 +326,10 @@ function ViewResultModal({ viewingId }: { viewingId: string }) {
       <RadioChips options={[["interested", "مناسب — نكمل معه"], ["thinking", "يفكر — متابعة لاحقاً"], ["unsuitable", "غير مناسب"]]} value={res} onChange={(x) => setRes(x as typeof res)} />
       <Field label="ملاحظات العميل"><textarea rows={2} value={fb} placeholder="مثال: أعجبته المساحة لكن السعر مرتفع" onChange={(e) => setFb(e.target.value)} /></Field>
       <div className="crm-sec mb-2">متابعة بعد الزيارة</div>
-      <RadioChips options={[["1", "غداً"], ["3", "بعد 3 أيام"], ["7", "بعد أسبوع"], ["date", "تاريخ محدد"], ["none", "بدون موعد"]]} value={next} onChange={setNext} />
+      {/* After a visit the client was sent something: a follow-up date is required unless the property was unsuitable. */}
+      {(() => { const noneOk = res === "unsuitable" || !mustCall(data, v.clientId); return (
+        <RadioChips options={[["1", "غداً"], ["3", "بعد 3 أيام"], ["7", "بعد أسبوع"], ["date", "تاريخ محدد"], ...(noneOk ? [["none", "بدون موعد"] as [string, string]] : [])]} value={!noneOk && next === "none" ? "3" : next} onChange={setNext} />
+      ); })()}
       {next === "date" && <input type="date" className="mt-2" min={today()} value={day} onChange={(e) => setDay(e.target.value)} />}
     </ModalFrame>
   );

@@ -11,7 +11,8 @@ import { useCrm } from "@/lib/crm/store";
 import { addDays, relDay, today } from "@/lib/crm/util";
 
 /** `onPick(null)` = «بدون موعد» (client 2026-11-15): no follow-up date at all. */
-export function PostponeButton({ onPick, title = "تأجيل موعد المتابعة" }: { onPick: (day: string | null) => Promise<unknown>; title?: string }) {
+/** `noNone`: hide «بدون موعد» (a client who was sent something must keep a call date, client 2026-12-01). */
+export function PostponeButton({ onPick, title = "تأجيل موعد المتابعة", noNone = false }: { onPick: (day: string | null) => Promise<unknown>; title?: string; noNone?: boolean }) {
   const { toast } = useCrm();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ export function PostponeButton({ onPick, title = "تأجيل موعد المتا
     if (day === "" || busy) return;
     setBusy(true);
     try { await onPick(day); toast(day ? "تأجّل إلى " + relDay(day) + " (" + day + ")" : "صار بدون موعد"); setOpen(false); }
-    catch { toast("تعذّر التأجيل"); }
+    catch (e) { toast(e instanceof Error && e.message.startsWith("لازم") ? e.message : "تعذّر التأجيل"); }
     finally { setBusy(false); }
   };
   return (
@@ -61,7 +62,7 @@ export function PostponeButton({ onPick, title = "تأجيل موعد المتا
             تاريخ محدد
             <input type="date" min={today()} onChange={(e) => pick(e.target.value)} />
           </label>
-          <button type="button" className="crm-btn sm justify-start" disabled={busy} onClick={() => pick(null)}>بدون موعد</button>
+          {!noNone && <button type="button" className="crm-btn sm justify-start" disabled={busy} onClick={() => pick(null)}>بدون موعد</button>}
         </div>,
         document.body,
       )}

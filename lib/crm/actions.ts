@@ -11,9 +11,9 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { assertWritable, isPreview } from "./preview";
-import { isCall, CALL_T, MISSED, NO_RESP, PROP_OPEN, REQ, SOLD_ST, TO_CONTACT, UPD, UPD_STAGE, WA_LOG } from "./constants";
+import { isCall, CALL_T, MISSED, NO_RESP, PROP_OPEN, REQ, SENT_T, SOLD_ST, TO_CONTACT, UPD, UPD_STAGE, WA_LOG } from "./constants";
 import {
-  answeredSince, clientById, inSearch, missedStreak, nameOf, OPEN_REQ, propById, reqsOf, unitsOf, type CrmData,
+  answeredSince, clientById, inSearch, missedStreak, mustCall, nameOf, OPEN_REQ, propById, reqsOf, unitsOf, type CrmData,
 } from "./logic";
 import type { AttendanceDay, Client, Interest, LogEntry, Property, Proposal, Request, Unit, Viewing } from "./types";
 import { pushPropertyToOffers } from "./web-sync";
@@ -135,6 +135,9 @@ export async function applyUpdate0(d: CrmData, id: string, type: string, next: s
   const c = clientById(d, id);
   if (!c) return false;
   const u = UPD.find((x) => x.k === type);
+  // Something was sent (now or before): a call date is required, 3 days by default (client 2026-12-01). Not when the
+  // result closes the client (e.g. «غير مهتم»).
+  if (!next && !u?.status && (SENT_T.includes(type) || mustCall(d, id))) { next = addDays(3); opts = { ...opts, noCall: false }; }
   const entry: LogEntry = { at: nowStamp(), byId: d.uid || null, type, text: text || "", propertyId: propertyId || null, call: opts.call ?? CALL_T.includes(type) };
   const patch: Partial<Client> = {
     log: pushLog(c, entry),
@@ -285,6 +288,8 @@ export async function applyUpdate(d: CrmData, id: string, type: string, next: st
 
 /** Removes the next call date on purpose; it stays empty until someone sets one. */
 export async function clearNextCall(d: CrmData, c: Client) {
+  // Not for a client who was sent something (client 2026-12-01); the buttons hide it, this is the guard.
+  if (mustCall(d, c.id)) throw new Error("لازم يكون له موعد متابعة — انرسل له عرض");
   await write("clients", c.id, {
     nextCall: null, noCall: true, updatedAt: nowStamp(),
     log: pushLog(c, { at: nowStamp(), byId: d.uid || null, type: "إلغاء موعد", text: "أُلغي موعد الاتصال القادم", call: false }),

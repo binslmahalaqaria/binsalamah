@@ -13,7 +13,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useCrm } from "@/lib/crm/store";
 import { CALL_TARGET, MISSED, PRIO, REQ_TONE, TEMPS, TO_CONTACT, lbl } from "@/lib/crm/constants";
 import {
-  activityFor, attToday, calledToday, fmtDur, goalOf, hoursOf, isActive, lateMin, members, missedStreak, nameOf, propById, reqsOf,
+  activityFor, attToday, calledToday, fmtDur, goalOf, hoursOf, isActive, lateMin, members, missedStreak, mustCall, nameOf, propById, reqsOf,
   visibleTasks, wantLine, workClients,
 } from "@/lib/crm/logic";
 import { applyUpdate, checkIO, clearNextCall, markTasksSeen, postpone } from "@/lib/crm/actions";
@@ -289,7 +289,7 @@ export default function HomeDashboard() {
           {team && r.assignee ? " · " + nameOf(data, r.assignee) : ""}
         </div>
       </div>
-      <div className="flex items-center gap-1.5"><ContactIcons phone={c.phone} text={waText} />{action}{!noPostpone && <PostponeButton onPick={(day) => (day ? postpone(data, c.id, day) : clearNextCall(data, c))} />}</div>
+      <div className="flex items-center gap-1.5"><ContactIcons phone={c.phone} text={waText} />{action}{!noPostpone && <PostponeButton noNone={mustCall(data, c.id)} onPick={(day) => (day ? postpone(data, c.id, day) : clearNextCall(data, c))} />}</div>
     </div>
   );
 

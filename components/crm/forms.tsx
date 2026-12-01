@@ -12,7 +12,7 @@ import { useCrm } from "@/lib/crm/store";
 import {
   BUYER_TYPES, CSTATUS, DISTRICTS, FACING, FLOORS, OWNERK, PAY, PRIO, PSTATUS, REQ, SOLD_ST, TEMPS, TO_CONTACT, lbl } from "@/lib/crm/constants";
 import {
-  allDistricts, clientById, members, nameOf, OPEN_REQ, propSummary, unitsOf, visibleClients, type CrmData, can } from "@/lib/crm/logic";
+  allDistricts, clientById, members, mustCall, nameOf, OPEN_REQ, propSummary, unitsOf, visibleClients, type CrmData, can } from "@/lib/crm/logic";
 import { toggleTask, assignClient, interestsToOffers, createClient, setPropRef, deleteClient, isBadPhone, isPhoneTaken, nextAssignee, PHONE_TAKEN, releaseUnit, remove, updateClient, write, writeProperty } from "@/lib/crm/actions";
 import type { Client, Property, Request, Task, Unit } from "@/lib/crm/types";
 import { fmtStamp, normPhone, nowStamp, num, phoneProblem, splitList, today } from "@/lib/crm/util";
@@ -139,6 +139,11 @@ export function ClientForm({ id }: { id?: string }) {
         body.unseen = body.assignee !== data.uid;
       }
       if ((body.visitAt || null) !== (rec?.visitAt || null)) body.visitConfirmed = false;
+      // A client who was sent something must keep a call date (client 2026-12-01); closing the client is still allowed.
+      if (rec && !body.nextCall && rec.nextCall && (body.status || "نشط") === "نشط" && mustCall(data, rec.id)) {
+        setBusy(false);
+        return toast("انرسل له عرض — لازم يكون له موعد متابعة");
+      }
       // Clearing the call date here is a choice too; setting one lifts it.
       if ((body.nextCall || null) !== (rec?.nextCall || null)) body.noCall = !body.nextCall;
       if (rec) {

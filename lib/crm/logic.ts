@@ -154,6 +154,17 @@ export function dueCalls(d: CrmData) {
     );
 }
 /* ---------- requests ---------- */
+/**
+ * A client who has been sent something must always have a call date (client 2026-12-01: «فقط العملاء اللي طلب جديد
+ * وما انرسل له اي شيء اللي بدون موعد»): an offer still open (sent, waiting, interested, visit set) on an open request,
+ * or an open request at «أرسلنا خيارات» / «تفاوض» / «عربون».
+ */
+export function mustCall(d: CrmData, clientId: string) {
+  const open = d.requests.filter((r) => r.clientId === clientId && OPEN_REQ(r));
+  if (open.some((r) => ["أرسلنا خيارات", "تفاوض", "عربون"].includes(r.status || ""))) return true;
+  return d.proposals.some((p) => p.clientId === clientId && ["أُرسل", "بانتظار الرد", "مهتم", "تم تحديد معاينة"].includes(p.status) && open.some((r) => r.id === p.requestId));
+}
+
 export function reqsOf(d: CrmData, c: Client) {
   return d.requests
     .filter((r) => r.clientId === c.id && OPEN_REQ(r))

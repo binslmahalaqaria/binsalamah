@@ -140,7 +140,8 @@ export async function finishFollow(it: FollowItem, uid: string | null) {
       const interests = (c.interests || []).map((i) => (i.id === it.x.id && !(i.followUp && i.followUp > next) ? { ...i, followUp: next } : i));
       tx.update(ref, { log, interests, updatedAt: at });
     } else {
-      tx.update(ref, { log, ...(c.noCall || (c.nextCall && c.nextCall <= next) ? {} : { nextCall: next }), updatedAt: at });
+      // An offer is waiting, so the client always gets a call date (client 2026-12-01), even after «بدون موعد».
+      tx.update(ref, { log, ...(c.nextCall && c.nextCall <= next ? {} : { nextCall: next, noCall: false }), updatedAt: at });
     }
   });
 }
