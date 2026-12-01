@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Home hero: full-width drone shots of Riyadh villa neighbourhoods (no
- * branding; Unsplash licence, self-hosted in /public/hero) rotating every 6s
+ * Home hero: full-width photos of Riyadh (no branding; Unsplash licence,
+ * self-hosted in /public/hero) rotating on their own every 7s
  * under a dark gradient, with the slogan and two calls to action. Featured
  * offers take turns in a small glass card linking to them.
  */
@@ -17,13 +17,14 @@ import type { Offer } from "@/lib/types";
  * skyline, Kingdom Centre at sunset, and the skyline at night. `pos` keeps the
  * important part in frame when the photo is cropped.
  */
+// Photos chosen by the client 2026-12-01 (Unsplash licence): the skyline at night, Kingdom Centre at dusk, KAFD metro
+// station at night, Kingdom Centre and the boulevard at night, Diriyah.
 const BACKGROUNDS = [
-  { src: "/hero/riyadh-aerial-1.jpg", pos: "center 80%" },
-  { src: "/hero/riyadh-5.jpg", pos: "center 60%" },
-  { src: "/hero/riyadh-3.jpg", pos: "center 55%" },
-  { src: "/hero/riyadh-4.jpg", pos: "center 30%" },
-  { src: "/hero/riyadh-6.jpg", pos: "center 50%" },
-  { src: "/hero/riyadh-2.jpg", pos: "center 60%" },
+  { src: "/hero/riyadh-night-skyline.jpg", pos: "center 45%" },
+  { src: "/hero/riyadh-kingdom-dusk.jpg", pos: "center 40%" },
+  { src: "/hero/riyadh-kafd-metro-night.jpg", pos: "center 55%" },
+  { src: "/hero/riyadh-kingdom-night.jpg", pos: "center 40%" },
+  { src: "/hero/riyadh-diriyah.jpg", pos: "center 55%" },
 ];
 
 export function Hero({ slides }: { slides: Offer[] }) {
