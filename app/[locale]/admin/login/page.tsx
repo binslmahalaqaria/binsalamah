@@ -33,7 +33,11 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="login-font flex min-h-screen items-center justify-center bg-navy px-6">
+    // Diriyah behind the sign-in box (client 2026-12-01; Unsplash licence, self-hosted).
+    <div className="login-font relative isolate flex min-h-screen items-center justify-center bg-navy px-6">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/hero/riyadh-diriyah.jpg" alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full object-cover" style={{ objectPosition: "center 55%" }} />
+      <div className="absolute inset-0 -z-10 bg-black/45" />
       <div className="w-full max-w-sm rounded-2xl bg-cream p-8 shadow-xl">
         <div className="mb-8 flex justify-center">
           <Logo locale={locale} />
