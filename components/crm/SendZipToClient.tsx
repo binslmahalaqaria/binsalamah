@@ -105,8 +105,9 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           const parts: string[] = [];
           if (sMsg) parts.push(known ? await trackMessage(propMsg(p), w.id, p.id, p.driveLink) : propMsg(p));
           if (sDrive && p.driveLink) parts.push("الفيديوهات والصور:" + nl + (known ? await trackedUrl(w.id, p.id, "drive", p.driveLink) : p.driveLink));
-          if (sPdf && p.pdfUrl && known) parts.push((pdfCaption.trim() ? pdfCaption.trim() + nl : "") + "📄 ملف المشروع:" + nl + await trackedUrl(w.id, p.id, "pdf", p.pdfUrl));
           if (parts.length) await waApi("/api/send", { source: source.id, jid, text: parts.join(nl + nl) });
+          // The file link goes on its own, so WhatsApp shows it as a file card (cover photo, «📄 ملف المشروع … PDF»).
+          if (sPdf && p.pdfUrl && known) await waApi("/api/send", { source: source.id, jid, text: (pdfCaption.trim() ? pdfCaption.trim() + nl : "") + await trackedUrl(w.id, p.id, "pdf", p.pdfUrl) });
           if (sPdf && p.pdfUrl && !known) {
             await waApi("/api/send-media", { source: source.id, jid, url: p.pdfUrl, fileName: (p.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
           }

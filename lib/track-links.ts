@@ -32,6 +32,22 @@ export async function linkFor(by: string, clientId: string, propertyId: string, 
   throw new Error("no code");
 }
 
+/** What the link's preview card shows: «📄 ملف المشروع — <name>» or «📸 صور وفيديو — <name>», and the cover photo. */
+export async function previewOf(code: string) {
+  if (!/^[a-z0-9]{6,8}$/.test(code)) return null;
+  const s = await db.collection("tracks").doc(code).get();
+  if (!s.exists) return null;
+  const kind = s.get("kind") as TrackKind;
+  const p = await db.collection("properties").doc(String(s.get("propertyId"))).get();
+  const name = p.exists ? String(p.get("title") || "") : "";
+  const imgs = (p.exists ? p.get("images") : null) as string[] | null;
+  return {
+    title: (kind === "pdf" ? "📄 ملف المشروع" : "📸 صور وفيديو المشروع") + (name ? " — " + name : ""),
+    description: kind === "pdf" ? "PDF · اضغط لفتح الملف · بن سلمه العقارية" : "اضغط لمشاهدة الصور والفيديو · بن سلمه العقارية",
+    image: Array.isArray(imgs) && imgs[0] ? imgs[0] : null,
+  };
+}
+
 // Link previews (WhatsApp fetches the link to draw the card) and crawlers are not a client opening the file.
 const BOT = /whatsapp|facebookexternalhit|facebot|telegrambot|twitterbot|slackbot|discordbot|linkedinbot|skypeuripreview|googlebot|bingbot|bot\b|crawler|spider|preview|curl|wget|python|headless/i;
 export const isBot = (ua: string) => !ua || BOT.test(ua);

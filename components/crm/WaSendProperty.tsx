@@ -77,7 +77,7 @@ export function WaSendProperty({ client, onClose, send }: {
       }
       if (sendPdf && pick.pdfUrl && client) {
         setBusy("جارٍ إرسال ملف المشروع…");
-        await send({ text: (pdfCaption.trim() ? pdfCaption.trim() + String.fromCharCode(10) : "") + "📄 ملف المشروع:" + String.fromCharCode(10) + await trackedUrl(client.id, pick.id, "pdf", pick.pdfUrl) });
+        await send({ text: (pdfCaption.trim() ? pdfCaption.trim() + String.fromCharCode(10) : "") + await trackedUrl(client.id, pick.id, "pdf", pick.pdfUrl) });
       } else if (sendPdf && pick.pdfUrl) {
         setBusy("جارٍ إرسال ملف المشروع…");
         await send({ url: pick.pdfUrl, fileName: (pick.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
