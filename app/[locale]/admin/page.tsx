@@ -430,7 +430,8 @@ export default function HomeDashboard() {
         {follow.map((c) => {
           const r = open(c)[0], w = waitingOf.get(c.id) || [];
           return (
-            <div key={c.id}>
+            // A clear line between clients (client 2026-12-01), so each client's offers stay with them.
+            <div key={c.id} className="border-b-[3px] border-[var(--crm-ink-3)] last:border-b-0">
               {reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, reqId: r.id })}>تسجيل المتابعة</button>, true, false, followMessage(c, r))}
               {/* Offers still waiting for this client's answer: record مهتم / غير مناسب / visit right here. */}
               {w.length > 0 && (
