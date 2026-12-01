@@ -19,7 +19,7 @@ import {
 import { applyUpdate, checkIO, clearNextCall, markTasksSeen, postpone } from "@/lib/crm/actions";
 import { PostponeButton } from "@/components/crm/Postpone";
 import { fmtDist, locateForAttendance } from "@/lib/crm/geo";
-import type { Client, Request, Task } from "@/lib/crm/types";
+import type { Client, Proposal, Request, Task } from "@/lib/crm/types";
 import { addDays, ageDays, fmtVisit, hm, num, relDay, today, weekdayLong, ym } from "@/lib/crm/util";
 import { ContactIcons, Empty, PageHeader, PhoneTag, Pill } from "@/components/crm/ui";
 import { TaskRow } from "@/components/crm/TaskRow";
@@ -130,20 +130,12 @@ export default function HomeDashboard() {
   // Offers record (proposals) still waiting on the customer; plus older requests sent before the record existed.
   const mineIds = new Set(mine.map((c) => c.id));
   const clientById = new Map(mine.map((c) => [c.id, c]));
-  // Every offer sent and still waiting for the customer's answer, from the moment it is sent until the answer is
-  // recorded (client 2026-11-15: «دايم» — it used to show only once the call date came). Ones whose call is due first.
-  const offerDue = (p: { clientId: string; sentAt: string }) => { const c = clientById.get(p.clientId); return !!c && (c.nextCall ? c.nextCall <= t : p.sentAt.slice(0, 10) < t); };
-  // Only the ones due in the chosen range (client 2026-12-01: an offer whose call is in 3 days isn't today's work);
-  // «الكل» lists every offer still waiting.
-  const offerIn = (p: { clientId: string; sentAt: string }) => { const c = clientById.get(p.clientId); return range === "all" || (!!c && (c.nextCall ? c.nextCall <= end : p.sentAt.slice(0, 10) < t)); };
-  // A client with a visit today or tomorrow shows only under «مواعيد الزيارات» (client 2026-12-01: same client twice).
-  const d1 = addDays(1), inNext2 = (at?: string | null) => !!at && at.slice(0, 10) >= t && at.slice(0, 10) <= d1;
-  const visitNext = (cid: string) => inNext2(clientById.get(cid)?.visitAt) ||
-    data.viewings.some((v) => v.clientId === cid && ["مجدولة", "مؤجلة"].includes(v.status) && inNext2(v.at));
-  const props = data.proposals.filter((p) => clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status) && offerIn(p) && !visitNext(p.clientId))
-    .sort((a, b) => Number(offerDue(b)) - Number(offerDue(a)) || a.sentAt.localeCompare(b.sentAt));
-  // Older sends without an offer record are due follow-ups now, so they show under «متابعات اليوم».
-  const offers: { c: Client; r: Request }[] = [];
+  // Offers still waiting for the client's answer, per client. No separate section any more (client 2026-12-01: «اي شيء
+  // اليوم يجي في متابعة اليوم»): a client whose call date has come shows under «متابعات اليوم» with these offers
+  // listed under the row, to record the answer there. A visit today/tomorrow keeps them under «مواعيد الزيارات».
+  const waitingOf = new Map<string, Proposal[]>();
+  for (const p of data.proposals)
+    if (clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status)) waitingOf.set(p.clientId, [...(waitingOf.get(p.clientId) || []), p]);
   // 2b) Follow-ups due today: everyone with a request whose call date has come and who isn't already listed under
   // offers waiting for an answer — e.g. after a viewing (client 2026-11-08: a call set for today after a visit was
   // in no section, because «أرسلنا خيارات» was only ever shown as offers waiting).
@@ -173,11 +165,11 @@ export default function HomeDashboard() {
   const reqInterests = dueReqInterests(data, end); // interests on a request whose check-back date has come
   const interestCount = new Set([...interests.map(({ c }) => c.id), ...reqInterests.map((p) => p.clientId)]).size;
 
-  // «متابعات اليوم»: a due call that no other section already covers (client 2026-11-19: «قسمين نفس الشيء بتخلط»).
-  // Offers waiting for an answer → «عروض بانتظار رد العميل»; a visit that has passed → «اتصال بعد الزيارة»;
-  // an interest on the request that is due → «متابعة الاهتمامات».
-  const elsewhere = new Set([...props.map((p) => p.clientId), ...afterViews.map((v) => v.clientId), ...reqInterests.map((p) => p.clientId)]);
-  const follow = base.filter((c) => due(c) && !elsewhere.has(c.id)).sort(byPrio);
+  // «متابعات اليوم»: every client with a request whose call date has come, offers waiting or not (client 2026-12-01).
+  // Still elsewhere: a visit that has passed → «اتصال بعد الزيارة»; an interest on the request that is due →
+  // «متابعة الاهتمامات». «الكل» also lists clients with offers waiting and no call date.
+  const elsewhere = new Set([...afterViews.map((v) => v.clientId), ...reqInterests.map((p) => p.clientId)]);
+  const follow = base.filter((c) => (due(c) || (range === "all" && waitingOf.has(c.id))) && !elsewhere.has(c.id)).sort(byPrio);
 
   /* ---- attendance (checks the office location first when that rule is on) ---- */
   async function doCheck(kind: "in" | "out") {
@@ -350,8 +342,8 @@ export default function HomeDashboard() {
       {(() => {
         const secs: [number, string, number][] = [
           [1, "مكالمات جديدة", newCalls.length], [2, "بعد الزيارة", afterViews.length + afterLegacy.length], [3, "طلبات جديدة", newReqs.length],
-          [4, "جاري البحث", searchReqs.length], [5, "متابعات اليوم", follow.length], [6, "اهتمامات", interestCount], [7, "عروض بانتظار الرد", props.length + offers.length],
-          [8, "زيارات", views.length + viewings.length], [9, "تفاوض", neg.length], [10, "مهام", tasks.length + privDue.length],
+          [4, "جاري البحث", searchReqs.length], [5, "متابعات اليوم", follow.length], [6, "اهتمامات", interestCount],
+          [7, "زيارات", views.length + viewings.length], [8, "تفاوض", neg.length], [9, "مهام", tasks.length + privDue.length],
         ];
         const busy = secs.filter(([, , c]) => c > 0);
         return (
@@ -434,10 +426,21 @@ export default function HomeDashboard() {
         })}
       </Section>
 
-      <Section n={5} title={range === "day" ? "متابعات اليوم" : "المتابعات"} count={follow.length} hint="عملاء حان موعد الاتصال بهم — سجّل نتيجة الاتصال">
+      <Section n={5} title={range === "day" ? "متابعات اليوم" : "المتابعات"} count={follow.length} hint="كل عميل حان موعد متابعته — ومعه العروض اللي تنتظر رأيه، سجّلها هنا">
         {follow.map((c) => {
-          const r = open(c)[0];
-          return reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, reqId: r.id })}>تسجيل المتابعة</button>, true, false, followMessage(c, r));
+          const r = open(c)[0], w = waitingOf.get(c.id) || [];
+          return (
+            <div key={c.id}>
+              {reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, reqId: r.id })}>تسجيل المتابعة</button>, true, false, followMessage(c, r))}
+              {/* Offers still waiting for this client's answer: record مهتم / غير مناسب / visit right here. */}
+              {w.length > 0 && (
+                <div className="border-b border-[var(--crm-line)] bg-[var(--crm-surface-2)] ps-4">
+                  <div className="px-3.5 pt-2 text-[12.5px] font-semibold text-[var(--crm-ink-2)]">عروض بانتظار رأيه ({w.length})</div>
+                  {w.map((p) => <ProposalRow key={p.id} p={p} showClient={false} />)}
+                </div>
+              )}
+            </div>
+          );
         })}
       </Section>
 
@@ -446,13 +449,7 @@ export default function HomeDashboard() {
         <ReqInterestList items={reqInterests} />
       </Section>
 
-      <Section n={7} title="عروض بانتظار رد العميل" count={props.length + offers.length} hint="كل عقار أرسلته وما سجّلت رأي العميل فيه — اللي حان موعد متابعتهم أولاً. سجّل: مهتم، غير مناسب، أو حدد زيارة">
-        {props.map((p) => <ProposalRow key={p.id} p={p} postpone />)}
-        {offers.map((x) => reqRow(x, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: x.c.id, reqId: x.r.id })}>تسجيل رد العميل</button>, false, false,
-          offerMessage(data, x.c, (x.r.sent || []).map((id) => propById(data, id)?.title).filter(Boolean) as string[])))}
-      </Section>
-
-      <Section n={8} title="مواعيد الزيارات" count={views.length + viewings.length} hint="زيارات اليوم وغداً — أكّد الموعد مع العميل">
+      <Section n={7} title="مواعيد الزيارات" count={views.length + viewings.length} hint="زيارات اليوم وغداً — أكّد الموعد مع العميل">
         {views.map((v) => <ViewingRow key={v.id} v={v} />)}
         {viewings.map((c) => {
           const past = c.visitAt!.slice(0, 10) < t, p = propById(data, c.visitProperty);
@@ -472,11 +469,11 @@ export default function HomeDashboard() {
         })}
       </Section>
 
-      <Section n={9} title="عملاء في التفاوض" count={neg.length} hint="جادون حان موعد متابعتهم">
+      <Section n={8} title="عملاء في التفاوض" count={neg.length} hint="جادون حان موعد متابعتهم">
         {neg.map((x) => reqRow(x, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: x.c.id, reqId: x.r.id })}>تحديث</button>))}
       </Section>
 
-      <Section n={10} title={"المهام" + (overdueTasks ? " — " + overdueTasks + " متأخرة" : "")} count={tasks.length + privDue.length} hint="المتأخرة أولاً ثم مهام اليوم">
+      <Section n={9} title={"المهام" + (overdueTasks ? " — " + overdueTasks + " متأخرة" : "")} count={tasks.length + privDue.length} hint="المتأخرة أولاً ثم مهام اليوم">
         {tasks.map((x) => <TaskRow key={x.id} t={x} />)}
         {privDue.map((x) => (
           <div key={x.id} className="flex items-start gap-2.5 border-b border-[var(--crm-line)] px-3.5 py-2.5 last:border-0">
