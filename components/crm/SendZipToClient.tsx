@@ -11,7 +11,7 @@ import { useCrm } from "@/lib/crm/store";
 import { visibleClients, propMsg, reqsOf, OPEN_REQ, nameOf } from "@/lib/crm/logic";
 import { intl } from "@/lib/crm/util";
 import { waApi, type WaSource } from "@/lib/crm/wa";
-import { trackedUrl, trackMessage } from "@/lib/crm/track";
+import { trackedUrl } from "@/lib/crm/track";
 import { markSent, reqSent } from "@/lib/crm/actions";
 import type { Client, Property } from "@/lib/crm/types";
 
@@ -99,23 +99,16 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
       if (phone) {
         const jid = phone + "@s.whatsapp.net";
         try {
-          // A saved client gets his own tracked links (client 2026-12-01): the photos link and the project file go as
-          // binslmahre.com/f/<code>, so the CRM knows when he opens them. A typed number gets the plain link and the file.
+          // Same messages as before (client 2026-12-01: «نرجع… ملف pdf»): the property message and photos link together,
+          // then the project file attached. Only the Google Drive photos link of a saved client is his own tracked link
+          // (binslmahre.com/f/<code>), so the CRM knows when he opens the photos.
           const known = w.id !== "typed";
-          if (known) {
-            // Simple and clear (client 2026-12-01, «الملف أول ثم التفاصيل»): ① a short line and the file card, ② the
-            // photos card, ③ the full property message. Each on its own, so WhatsApp draws each link's card.
-            const short = p.title.split("|")[0].trim();
-            if (sPdf && p.pdfUrl) await waApi("/api/send", { source: source.id, jid, text: (pdfCaption.trim() || "حياك الله 🌷 هذا ملف مشروع «" + short + "»، اضغط عليه وتفتح لك كل التفاصيل 👇") + nl + await trackedUrl(w.id, p.id, "pdf", p.pdfUrl) });
-            if (sDrive && p.driveLink) await waApi("/api/send", { source: source.id, jid, text: "📸 صور وفيديو المشروع 👇" + nl + await trackedUrl(w.id, p.id, "drive", p.driveLink) });
-            if (sMsg) await waApi("/api/send", { source: source.id, jid, text: await trackMessage(propMsg(p), w.id, p.id, p.driveLink) });
-          } else {
-            const parts: string[] = [];
-            if (sMsg) parts.push(propMsg(p));
-            if (sDrive && p.driveLink) parts.push("الفيديوهات والصور:" + nl + p.driveLink);
-            if (parts.length) await waApi("/api/send", { source: source.id, jid, text: parts.join(nl + nl) });
-          }
-          if (sPdf && p.pdfUrl && !known) {
+          const drive = sDrive || sMsg ? (known && p.driveLink ? await trackedUrl(w.id, p.id, "drive", p.driveLink) : p.driveLink) : null;
+          const parts: string[] = [];
+          if (sMsg) parts.push(drive && p.driveLink ? propMsg(p).split(p.driveLink).join(drive) : propMsg(p));
+          if (sDrive && drive) parts.push("الفيديوهات والصور:" + nl + drive);
+          if (parts.length) await waApi("/api/send", { source: source.id, jid, text: parts.join(nl + nl) });
+          if (sPdf && p.pdfUrl) {
             await waApi("/api/send-media", { source: source.id, jid, url: p.pdfUrl, fileName: (p.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
           }
           ok = true;

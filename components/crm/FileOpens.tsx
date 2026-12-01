@@ -22,7 +22,7 @@ export function FileOpens({ c }: { c: Client }) {
   if (!rows.length) return null;
   return (
     <div className="grid gap-1.5 rounded-xl border border-[var(--crm-line)] p-3">
-      <b className="text-[14px]">👁 فتح الملفات اللي أرسلناها</b>
+      <b className="text-[14px]">👁 فتح الروابط اللي أرسلناها</b>
       {rows.map(({ p, v }, i) => (
         <div key={i} className="text-[13px]">
           <span className="font-semibold">{p ? (p.ref ? "#" + p.ref + " " : "") + p.title : "عقار محذوف"}</span>
@@ -42,7 +42,7 @@ export function opensOf(c: Client | null | undefined, pid?: string) {
 }
 
 /**
- * Beside the client's name (client 2026-12-01: «حط كم مرة فتح وحط العلامة»): «👁 فتح الملف N مرات», with «🔥» when he
+ * Beside the client's name (client 2026-12-01: «حط كم مرة فتح وحط العلامة»): «👁 فتح الصور N مرات», with «🔥» when he
  * opened more than once (likely interested). `pid`: only that property's files.
  */
 export function OpensPill({ c, pid }: { c: Client | null | undefined; pid?: string }) {
@@ -52,7 +52,7 @@ export function OpensPill({ c, pid }: { c: Client | null | undefined; pid?: stri
   return (
     <span title={"آخر مرة " + when(o.last)}
       className={"rounded-full px-2 py-0.5 text-[11.5px] font-semibold " + (hot ? "bg-[#fdecea] text-[#b42318]" : "bg-[var(--crm-surface-2)] text-[var(--crm-ink-2)]")}>
-      {hot ? "🔥 " : "👁 "}فتح الملف {o.n === 1 ? "مرة" : o.n === 2 ? "مرتين" : o.n + " مرات"}
+      {hot ? "🔥 " : "👁 "}فتح الصور {o.n === 1 ? "مرة" : o.n === 2 ? "مرتين" : o.n + " مرات"}
     </span>
   );
 }
@@ -65,7 +65,7 @@ export function PropOpens({ p }: { p: Property }) {
   if (!sent.length && !opened.length) return null;
   return (
     <span className="rounded-full bg-[var(--crm-surface-2)] px-2 py-0.5 text-[12px] text-[var(--crm-ink-2)]" title={opened.map((c) => c.name).join("، ")}>
-      👁 فتح الملف {opened.length} من {Math.max(sent.length, opened.length)} عميل
+      👁 فتح الصور {opened.length} من {Math.max(sent.length, opened.length)} عميل
     </span>
   );
 }

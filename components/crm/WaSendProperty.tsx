@@ -62,17 +62,8 @@ export function WaSendProperty({ client, onClose, send }: {
     if (!pick) return;
     if (!sendMsg && !sendDrive && !sendPdf) return toast("اختر شي ترسله");
     try {
-      const nl = String.fromCharCode(10);
-      // A saved client (client 2026-12-01, «الملف أول ثم التفاصيل»): ① a short line and the tracked file card, ② the
-      // tracked photos card, then the chosen photos and the property message.
-      if (sendPdf && pick.pdfUrl && client) {
-        setBusy("جارٍ إرسال ملف المشروع…");
-        await send({ text: (pdfCaption.trim() || "حياك الله 🌷 هذا ملف مشروع «" + pick.title.split("|")[0].trim() + "»، اضغط عليه وتفتح لك كل التفاصيل 👇") + nl + await trackedUrl(client.id, pick.id, "pdf", pick.pdfUrl) });
-      }
-      if (sendDrive && pick.driveLink) {
-        setBusy("جارٍ إرسال الفيديوهات والصور…");
-        await send({ text: client ? "📸 صور وفيديو المشروع 👇" + nl + await trackedUrl(client.id, pick.id, "drive", pick.driveLink) : "الفيديوهات والصور:" + nl + pick.driveLink });
-      }
+      // Same order as before (client 2026-12-01: the file attached again): photos, message, photos link, file. Only the
+      // Google Drive link of a saved client is his own tracked link, so the CRM knows when he opens the photos.
       for (let i = 0; i < (sendMsg ? imgs.length : 0); i++) {
         setBusy("جارٍ إرسال الصور " + (i + 1) + " من " + imgs.length + "…");
         await send({ url: imgs[i] });
@@ -81,7 +72,11 @@ export function WaSendProperty({ client, onClose, send }: {
         setBusy("جارٍ إرسال التفاصيل…");
         await send({ text: client ? await trackMessage(msg.trim(), client.id, pick.id, pick.driveLink) : msg.trim() });
       }
-      if (sendPdf && pick.pdfUrl && !client) {
+      if (sendDrive && pick.driveLink) {
+        setBusy("جارٍ إرسال الفيديوهات والصور…");
+        await send({ text: "الفيديوهات والصور:" + String.fromCharCode(10) + (client ? await trackedUrl(client.id, pick.id, "drive", pick.driveLink) : pick.driveLink) });
+      }
+      if (sendPdf && pick.pdfUrl) {
         setBusy("جارٍ إرسال ملف المشروع…");
         await send({ url: pick.pdfUrl, fileName: (pick.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
       }

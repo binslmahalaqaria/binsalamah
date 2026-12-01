@@ -62,26 +62,6 @@ async function waVersion() {
   return version;
 }
 
-/**
- * A client's tracked file link (binslmahre.com/f/<code>, client 2026-12-01) shows in WhatsApp as a card: the project's
- * cover photo with «📄 ملف المشروع — <name> · PDF», so it looks like a file. Baileys only draws a preview when given
- * one, so it is built here from the site's /f/<code>?meta=1 (title, description, small JPEG). Any failure: plain text.
- */
-async function trackedPreview(text) {
-  const m = text.match(/https:\/\/www\.binslmahre\.com\/f\/([a-z0-9]{6,8})/);
-  if (!m) return null;
-  try {
-    const meta = await fetch("https://www.binslmahre.com/f/" + m[1] + "?meta=1", { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null));
-    if (!meta?.title) return null;
-    let jpegThumbnail;
-    if (meta.thumb) {
-      const r = await fetch(meta.thumb, { headers: { Accept: "image/jpeg" }, signal: AbortSignal.timeout(8000) });
-      if (r.ok && (r.headers.get("content-type") || "").includes("jpeg")) jpegThumbnail = Buffer.from(await r.arrayBuffer());
-    }
-    return { "canonical-url": m[0], "matched-text": m[0], title: meta.title, description: meta.description || "", ...(jpegThumbnail ? { jpegThumbnail } : {}) };
-  } catch { return null; }
-}
-
 function envFromDotLocal(key) {
   try {
     const txt = fs.readFileSync(path.join(DIR, "..", ".env.local"), "utf8");
@@ -992,8 +972,7 @@ http.createServer(async (req, res) => {
       if (s.state.status !== "open") return send(res, 409, { error: "not_connected" });
       const text = String(body.text || "").trim();
       if (!body.jid || !text) return send(res, 400, { error: "missing" });
-      const linkPreview = await trackedPreview(text);
-      const sent = await s.sock.sendMessage(body.jid, linkPreview ? { text, linkPreview } : { text });
+      const sent = await s.sock.sendMessage(body.jid, { text });
       s.ingest(sent, false);
       return send(res, 200, { ok: true });
     }
