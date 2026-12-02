@@ -540,6 +540,54 @@ export async function markSent(d: CrmData, clientId: string, p: Property, kinds:
   }, "update");
 }
 
+/**
+ * A property sent to a client on WhatsApp from the CRM (client 2026-12-02: «اذا ارسلت لعميل عقار يتسجل اهتمامات + واذا
+ * كان عنده طلبات يتسجل العروض المرسلة»): with an open request (`reqId`, or his newest open one) it becomes an offer on
+ * it (`reqSent`, which also sets the call in 3 days); without one, an interest «متابعة» due in 3 days. Either way what
+ * was sent is marked (`sentProps`). `c` may be a client created a moment ago (not in `d` yet).
+ */
+export async function recordWaSend(d: CrmData, c: Client, p: Property, kinds: ("msg" | "drive" | "pdf")[], reqId?: string): Promise<"offer" | "interest"> {
+  const r = (reqId && d.requests.find((x) => x.id === reqId && OPEN_REQ(x))) || reqsOf(d, c)[0];
+  const at = nowStamp();
+  const sentProps = { ...(c.sentProps || {}), [p.id]: { ...((c.sentProps || {})[p.id] || {}), ...Object.fromEntries(kinds.map((k) => [k, at])) } };
+  if (r) {
+    await reqSent(d, r.id, p.id);
+    // reqSent wrote the log entry; only the marks here (no log, it would overwrite).
+    await write("clients", c.id, { sentProps, updatedAt: at }, "update");
+    return "offer";
+  }
+  const open = ["متابعة", "ممتاز"], followUp = addDays(3);
+  const same = (c.interests || []).find((x) => open.includes(x.status) && x.propertyId === p.id);
+  const interests: Interest[] = same
+    ? (c.interests || []).map((x) => (x === same ? { ...x, followUp } : x))
+    : [{ id: newId(), propertyId: p.id, propertyTitle: p.title, unit: null, note: "أُرسل له على واتساب", followUp, status: "متابعة", by: d.uid || null, at }, ...(c.interests || [])];
+  const asleep = [TO_CONTACT, NO_RESP, "غير مهتم"].includes(c.status || "");
+  await write("clients", c.id, {
+    sentProps, interests, interestIn: c.interestIn || p.id, unseen: false, updatedAt: at, ...(asleep ? { status: "نشط" } : {}),
+    log: pushLog(c, { at, byId: d.uid || null, type: "تم إرسال التفاصيل", text: "أُرسل «" + (p.ref ? "#" + p.ref + " " : "") + p.title + "» على واتساب — سُجّل اهتمام", propertyId: p.id, call: false }),
+  }, "update");
+  return "interest";
+}
+
+/**
+ * The client for a number typed in «إرسال للعميل» (client 2026-12-02: «حتى لو العميل مب مسجل بالنظام سجله مجرد ما
+ * ارسل»): the saved client with that number, or a new one («غير متوفر», source «واتساب», for the sender). Null when the
+ * number can't be saved (wrong, or taken by a client this user can't see).
+ */
+export async function clientForNumber(d: CrmData, typed: string): Promise<Client | null> {
+  const n = normPhone(typed);
+  if (!n || phoneProblem(typed)) return null;
+  const found = d.clients.find((x) => normPhone(x.phone) === n);
+  if (found) return found;
+  const phone = n.startsWith("9665") && n.length === 12 ? "0" + n.slice(3) : "+" + n;
+  const body = { name: "غير متوفر", phone, source: "واتساب", status: "نشط", assignee: d.uid || null, assignedAt: nowStamp(), assignedBy: d.uid || null,
+    unseen: false, createdBy: d.uid || null, createdAt: nowStamp(), updatedAt: nowStamp(), log: [] as LogEntry[] };
+  try {
+    const id = await createClient(body);
+    return { id, ...body } as unknown as Client;
+  } catch { return null; }
+}
+
 /** Assigns a client and its open requests (plus `reqId`, if given) to a staff member. */
 export async function assignClient(d: CrmData, cid: string | null, uid: string | null, reqId?: string) {
   const c = clientById(d, cid);

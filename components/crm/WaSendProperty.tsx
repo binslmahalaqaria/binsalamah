@@ -9,13 +9,15 @@
 import { useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { matchesForReq, propMsg, propPrice, reqsOf } from "@/lib/crm/logic";
-import { markSent, reqSent } from "@/lib/crm/actions";
+import { clientForNumber, recordWaSend } from "@/lib/crm/actions";
 import { okToResend } from "./SentBadge";
 import { trackedUrl, trackMessage } from "@/lib/crm/track";
 import type { Client, Property } from "@/lib/crm/types";
 
-export function WaSendProperty({ client, onClose, send }: {
+export function WaSendProperty({ client, phone, onClose, send }: {
   client: Client | null;
+  /** The chat's number (international digits), used to save an unknown sender as a client (client 2026-12-02). */
+  phone?: string | null;
   onClose: () => void;
   /** Sends one item to the open chat: a photo by link, or a text message. */
   send: (item: { url: string; fileName?: string; caption?: string } | { text: string }) => Promise<void>;
@@ -80,8 +82,11 @@ export function WaSendProperty({ client, onClose, send }: {
         setBusy("جارٍ إرسال ملف المشروع…");
         await send({ url: pick.pdfUrl, fileName: (pick.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
       }
-      if (req) await reqSent(data, req.id, pick.id).catch(() => {});
-      if (client) await markSent(data, client.id, pick, [sendMsg && "msg", sendDrive && "drive", sendPdf && "pdf"].filter(Boolean) as ("msg" | "drive" | "pdf")[], !req).catch(() => {});
+      // Recorded on the client (client 2026-12-02): an offer on his open request, or an interest when he has none. An
+      // unknown number is saved as a client first.
+      const kinds = [sendMsg && "msg", sendDrive && "drive", sendPdf && "pdf"].filter(Boolean) as ("msg" | "drive" | "pdf")[];
+      const cl = client || (phone ? await clientForNumber(data, "+" + phone).catch(() => null) : null);
+      if (cl) await recordWaSend(data, cl, pick, kinds, req?.id).catch(() => {});
       toast("أُرسل العقار للعميل" + (req ? " وسُجّل في طلبه — حدّد موعد الزيارة" : ""));
       onClose();
       // The next step after sending the property is the visit: open the booking straight away.

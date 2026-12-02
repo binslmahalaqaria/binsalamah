@@ -8,11 +8,11 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
-import { visibleClients, propMsg, reqsOf, OPEN_REQ, nameOf } from "@/lib/crm/logic";
+import { visibleClients, propMsg, nameOf } from "@/lib/crm/logic";
 import { intl } from "@/lib/crm/util";
 import { waApi, type WaSource } from "@/lib/crm/wa";
 import { trackedUrl } from "@/lib/crm/track";
-import { markSent, reqSent } from "@/lib/crm/actions";
+import { clientForNumber, recordWaSend } from "@/lib/crm/actions";
 import type { Client, Property } from "@/lib/crm/types";
 
 const MAX = 5;
@@ -98,12 +98,14 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
       const sMsg = kinds.includes("msg"), sDrive = kinds.includes("drive"), sPdf = kinds.includes("pdf");
       if (phone) {
         const jid = phone + "@s.whatsapp.net";
+        // A typed number is saved as a client first (client 2026-12-02: «حتى لو العميل مب مسجل بالنظام سجله»), or
+        // matched to the client who already has it, so the send is recorded and his photos link is tracked.
+        const cl = w.id === "typed" ? await clientForNumber(data, w.phone) : data.clients.find((c) => c.id === w.id) || null;
         try {
           // Same messages as before (client 2026-12-01: «نرجع… ملف pdf»): the property message and photos link together,
           // then the project file attached. Only the Google Drive photos link of a saved client is his own tracked link
           // (binslmahre.com/f/<code>), so the CRM knows when he opens the photos.
-          const known = w.id !== "typed";
-          const drive = sDrive || sMsg ? (known && p.driveLink ? await trackedUrl(w.id, p.id, "drive", p.driveLink) : p.driveLink) : null;
+          const drive = sDrive || sMsg ? (cl && p.driveLink ? await trackedUrl(cl.id, p.id, "drive", p.driveLink) : p.driveLink) : null;
           const parts: string[] = [];
           if (sMsg) parts.push(drive && p.driveLink ? propMsg(p).split(p.driveLink).join(drive) : propMsg(p));
           if (sDrive && drive) parts.push("الفيديوهات والصور:" + nl + drive);
@@ -112,19 +114,8 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
             await waApi("/api/send-media", { source: source.id, jid, url: p.pdfUrl, fileName: (p.pdfName || "ملف المشروع").replace(new RegExp(String.fromCharCode(92) + ".pdf$", "i"), "") + ".pdf", ...(pdfCaption.trim() ? { caption: pdfCaption.trim() } : {}) });
           }
           ok = true;
-          // Mark what went out on the client (saved clients only; a typed number has no file).
-          if (w.id !== "typed") {
-            // Sent from any section: the client's open request moves to «أرسلنا خيارات» and the offer is recorded.
-            let logged = false;
-            try {
-              const cl = data.clients.find((c) => c.id === w.id);
-              const rid = reqId || (cl ? reqsOf(data, cl).find((x) => OPEN_REQ(x))?.id : undefined);
-              if (rid) { await reqSent(data, rid, p.id); logged = true; }
-            } catch { /* the message went out; only the record failed */ }
-            try {
-              await markSent(data, w.id, p, kinds, !logged);
-            } catch { /* the message went out; only the record failed */ }
-          }
+          // Recorded on the client: an offer on his open request, or an interest when he has none (client 2026-12-02).
+          if (cl) { try { await recordWaSend(data, cl, p, kinds, reqId); } catch { /* the message went out; only the record failed */ } }
         } catch { /* reported below */ }
       }
       results.push({ name: w.name, ok, why: ok && again.length ? "أُعيد إرسال: " + again.map((k) => KIND_AR[k]).join(" + ") + " (كان مرسل له قبل)" : undefined });

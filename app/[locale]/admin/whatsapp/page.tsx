@@ -666,7 +666,7 @@ function WhatsAppInbox() {
                   <button type="button" disabled={curSrc?.status !== "open"} onClick={() => setShowProp(true)} title="إرسال عقار من المخزون" aria-label="إرسال عقار من المخزون"
                     className="grid h-[42px] w-[38px] shrink-0 place-items-center text-[20px] disabled:opacity-40">🏠</button>
                 )}
-                {showProp && <WaSendProperty client={curClient || null} onClose={() => setShowProp(false)} send={sendItem} />}
+                {showProp && <WaSendProperty client={curClient || null} phone={cur?.jid?.endsWith("@s.whatsapp.net") ? cur.jid.split("@")[0] : null} onClose={() => setShowProp(false)} send={sendItem} />}
                 {!recording && (
                   <textarea rows={1} className="max-h-32 min-h-[42px] flex-1 resize-none !rounded-lg !border-0 !bg-white px-3 py-2.5 text-[15px]" placeholder="اكتب رسالة"
                     value={text} onChange={(e) => setText(e.target.value)}
