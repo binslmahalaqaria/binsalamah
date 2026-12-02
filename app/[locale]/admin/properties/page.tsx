@@ -41,8 +41,11 @@ export default function PropertiesPage() {
   let list = data.props.slice();
   const qq = q.trim();
   // «#12» or «12» finds property number 12.
-  const refQ = /^#?[0-9]+$/.test(qq) ? Number(qq.replace("#", "")) : 0;
-  if (qq) list = list.filter((p) => (refQ && p.ref === refQ) || [p.title, p.district, p.city, p.contactName, p.contactPhone, p.features, p.notes].join(" ").includes(qq));
+  // A property number («14», «#14», Arabic digits too) finds only that property (client 2026-12-02: «بحث رقم العقار»);
+  // before, «12» also matched any title or note containing 12.
+  const qd = qq.replace(/[٠-٩]/g, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x)));
+  const refQ = /^#?[0-9]{1,4}$/.test(qd) ? Number(qd.replace("#", "")) : 0;
+  if (qq) list = list.filter((p) => (refQ ? p.ref === refQ : [p.title, p.district, p.city, p.contactName, p.contactPhone, p.features, p.notes].join(" ").includes(qq)));
   if (F.status) list = list.filter((p) => (p.status || "متاح") === F.status);
   // A project can mix types by unit (e.g. townhouses + penthouses, client 2026-11-19): match the unit types too.
   if (F.type) list = list.filter((p) => p.type === F.type || (p.units || []).some((u) => u?.type === F.type));
@@ -84,7 +87,7 @@ export default function PropertiesPage() {
       <PageHeader eyebrow="المخزون" title="العقارات" sub="المخزون والمشاريع والوحدات"
         action={can(data, "manageProps") ? <button type="button" className="crm-btn primary" onClick={() => openModal({ kind: "property" })}>+ عقار جديد</button> : undefined} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث بالاسم أو الحي أو المسؤول" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث برقم العقار (مثال: 14) أو الاسم أو الحي أو المسؤول" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className="crm-btn" aria-expanded={showF} onClick={() => setShowF((v) => !v)}>
           فلترة{nF > 0 && <span className="num rounded-full bg-[var(--crm-ink)] px-1.5 text-[11px] text-white">{nF}</span>}
         </button>
