@@ -10,7 +10,7 @@ import {
   clientById, comm, goalOf, match, matchesForReq, members, nameOf, OPEN_REQ, propById, propMsg, propSummary,
   unitsOf, visibleRequests, can, mustCall } from "@/lib/crm/logic";
 import {
-  addInterests, applyUpdate, interestOnRequest, quickInterestVisit, quickOfferVisit, scheduleInterestViewing, recordSends, recordUnlisted, advanceOnSend, setReqStage, cancelSale, cancelViewing, deleteAttendance, postponeViewing, reqSent, saveAttendance, saveClose, scheduleViewing, transferRequest, viewingResult, write,
+  addInterests, applyUpdate, interestOnRequest, quickInterestVisit, setProposalStatus, quickOfferVisit, scheduleInterestViewing, recordSends, recordUnlisted, advanceOnSend, setReqStage, cancelSale, cancelViewing, deleteAttendance, postponeViewing, reqSent, saveAttendance, saveClose, scheduleViewing, transferRequest, viewingResult, write,
 } from "@/lib/crm/actions";
 import type { Client, CustomGoal, HrFile, Property } from "@/lib/crm/types";
 import { NoFollowCheck } from "./AutoFollowTag";
@@ -75,6 +75,9 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
   const [extras, setExtras] = useState<{ title: string; details: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [noFollow, setNoFollow] = useState(false);
+  // His answer on each offer still waiting (client 2026-12-02), applied when the update is saved.
+  const [ops, setOps] = useState<Record<string, string>>({});
+  const waitingOffers = data.proposals.filter((p) => p.clientId === clientId && ["أُرسل", "بانتظار الرد"].includes(p.status) && (!reqId || p.requestId === reqId));
   if (!c) return null;
   const u = UPD.find((x) => x.k === type);
   const followable = ["تم إرسال الموقع", "تم إرسال التفاصيل", "سجّل اهتمام", "استفسر"].includes(type);
@@ -125,6 +128,8 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
       await applyUpdate(data, clientId, type, nx, text, props[0] || null, { reqId, noCall: picked && next === "none" });
       // Only the request's stage: the log entry above already says so (writing the client again would overwrite it).
       for (const r of cancelReqs) await write("requests", r.id, { status: "ملغي", updatedAt: nowStamp() }, "update");
+      // His answer on the offers (no log of their own: the update above is the client's log entry).
+      for (const p of waitingOffers) if (ops[p.id]) await setProposalStatus(data, p, ops[p.id], undefined, { log: false });
     } catch {
       return toast("تعذّر حفظ التحديث، حاول مرة ثانية");
     }
@@ -173,6 +178,22 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
       <div className="crm-sec !mt-0 mb-2">نتيجة التواصل</div>
       {/* «أبدى اهتمامه» is not offered for a client with a request (client 2026-11-11): use «استفسر» or a send. */}
       <RadioChips options={UPD.filter((x) => (!DEAL_UPD[x.k] || can(data, "recordDeals")) && !(hasReq && x.k === "سجّل اهتمام")).map((x) => [x.k, lbl(x.k)] as [string, string])} value={type} onChange={(v) => { setType(v); if (!picked) setNext(defNext(v)); }} />
+      {/* The offers still waiting for his answer, right here (client 2026-12-02: «احس الموقع يصدع»): one tap each, saved
+          with the update, so the call and his opinion on each property are recorded in one place. */}
+      {waitingOffers.length > 0 && (
+        <div className="mt-3 grid gap-2 rounded-xl border border-[var(--crm-line)] bg-[var(--crm-surface-2)] p-3">
+          <b className="text-[14px]">رأيه في العقارات المرسلة</b>
+          {waitingOffers.map((p) => {
+            const t = (data.props.find((x) => x.id === p.propertyId)?.title || p.propertyTitle || "عقار") + (p.unit ? " — " + p.unit : "");
+            return (
+              <div key={p.id} className="grid gap-1">
+                <span className="text-[13.5px]">🏠 {t}</span>
+                <RadioChips options={[["", "ما قرر"], ["مهتم", "مهتم"], ["غير مناسب", "غير مناسب"]]} value={ops[p.id] || ""} onChange={(v) => setOps((o) => ({ ...o, [p.id]: v }))} />
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="mt-3 grid gap-3">
         <Field label="العقارات (اختياري)" hint="تقدر تختار أكثر من عقار.">
           <PropPicker props={data.props} value="" exclude={props} blank="+ أضف عقار"
