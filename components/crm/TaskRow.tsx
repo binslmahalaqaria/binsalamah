@@ -17,7 +17,7 @@ import { WaChatButton } from "./WaButtons";
 import { PostponeButton } from "./Postpone";
 
 export function TaskRow({ t }: { t: Task }) {
-  const { data, openModal, toast } = useCrm();
+  const { data, openModal, openClient, toast } = useCrm();
   const late = !!t.due && t.due < today() && !t.done;
   const c = clientById(data, t.clientId),
     p = propById(data, t.propertyId);
@@ -35,7 +35,8 @@ export function TaskRow({ t }: { t: Task }) {
         <div className="mt-1 flex flex-wrap gap-1.5">
           {t.priority && t.priority !== "عادية" && <Pill tone={PRIO_TONE[t.priority]}>{t.priority}</Pill>}
           {t.due && <Chip cls={late ? "warn" : ""}>{t.done ? t.due : lateTxt(t.due)}</Chip>}
-          {c && <Chip>العميل: {c.name}</Chip>}
+          {/* Tap the client to open his file (client 2026-12-02). */}
+          {c && <button type="button" className="crm-btn sm" title="فتح ملف العميل" onClick={(e) => { e.stopPropagation(); openClient(c.id); }}>👤 {c.name} ‹ ملف العميل</button>}
           {/* The client's number in the task (client 2026-11-15). */}
           {c?.phone && c.phone !== c.name && <Chip><span className="num" dir="ltr">{c.phone}</span></Chip>}
           {p && <Chip>{p.title}</Chip>}
