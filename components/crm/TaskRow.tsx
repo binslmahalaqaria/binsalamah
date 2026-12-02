@@ -35,8 +35,7 @@ export function TaskRow({ t }: { t: Task }) {
         <div className="mt-1 flex flex-wrap gap-1.5">
           {t.priority && t.priority !== "عادية" && <Pill tone={PRIO_TONE[t.priority]}>{t.priority}</Pill>}
           {t.due && <Chip cls={late ? "warn" : ""}>{t.done ? t.due : lateTxt(t.due)}</Chip>}
-          {/* Tap the client to open his file (client 2026-12-02). */}
-          {c && <button type="button" className="crm-btn sm" title="فتح ملف العميل" onClick={(e) => { e.stopPropagation(); openClient(c.id); }}>👤 {c.name} ‹ ملف العميل</button>}
+          {c && <Chip>العميل: {c.name}</Chip>}
           {/* The client's number in the task (client 2026-11-15). */}
           {c?.phone && c.phone !== c.name && <Chip><span className="num" dir="ltr">{c.phone}</span></Chip>}
           {p && <Chip>{p.title}</Chip>}
@@ -48,6 +47,8 @@ export function TaskRow({ t }: { t: Task }) {
       {!t.done && (data.isMgr || t.createdBy === data.uid) && (
         <PostponeButton title="تأجيل موعد المهمة" onPick={(day) => write("tasks", t.id, { due: day, updatedAt: nowStamp() }, "update")} />
       )}
+      {/* «ملف العميل» (client 2026-12-02): opens the client's file from the task. */}
+      {c && <button type="button" className="crm-btn sm shrink-0" onClick={() => openClient(c.id)}>ملف العميل</button>}
       {/* Contact the client straight from the task: the CRM's WhatsApp chat, or call / the phone's WhatsApp. */}
       {c?.phone && t.kind !== "wa4" && (
         <div className="flex shrink-0 items-center gap-1.5">
