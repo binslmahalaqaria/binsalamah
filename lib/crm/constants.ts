@@ -95,7 +95,7 @@ export const QL_OUT: [string, string, number | "none"][] = [
   ["تم إرسال الموقع", "تم إرسال الموقع", 3],
   ["تم إرسال التفاصيل", "تم إرسال التفاصيل", 3],
   ["سجّل اهتمام", "أبدى اهتمامه", 3],
-  ["صرف النظر", "غير مهتم", "none"],
+  ["صرف النظر", "ما يبي أي عقار", "none"],
 ];
 
 /** Which request stage a client update pushes the client's latest open request to. */
@@ -118,7 +118,8 @@ export const LBL: Record<string, string> = {
   "ما رد": "لم يرد",
   "استفسر": "استفسار",
   "سجّل اهتمام": "أبدى اهتمامه",
-  "صرف النظر": "غير مهتم",
+  // Client-level: he wants no property at all (client 2026-12-02), not «غير مناسب» on one property.
+  "صرف النظر": "ما يبي أي عقار",
   "للتواصل": "بانتظار التواصل",
   "زار العقار": "تمت الزيارة",
   "دفع عربون": "دفع العربون",
