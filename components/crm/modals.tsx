@@ -10,7 +10,7 @@ import {
   clientById, comm, goalOf, match, matchesForReq, members, nameOf, OPEN_REQ, propById, propMsg, propSummary,
   unitsOf, visibleRequests, can, mustCall } from "@/lib/crm/logic";
 import {
-  addInterests, applyUpdate, interestOnRequest, scheduleInterestViewing, recordSends, recordUnlisted, advanceOnSend, setReqStage, cancelSale, cancelViewing, deleteAttendance, postponeViewing, reqSent, saveAttendance, saveClose, scheduleViewing, transferRequest, viewingResult, write,
+  addInterests, applyUpdate, interestOnRequest, quickInterestVisit, quickOfferVisit, scheduleInterestViewing, recordSends, recordUnlisted, advanceOnSend, setReqStage, cancelSale, cancelViewing, deleteAttendance, postponeViewing, reqSent, saveAttendance, saveClose, scheduleViewing, transferRequest, viewingResult, write,
 } from "@/lib/crm/actions";
 import type { Client, CustomGoal, HrFile, Property } from "@/lib/crm/types";
 import { NoFollowCheck } from "./AutoFollowTag";
@@ -90,6 +90,21 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
       if (!r) return toast("سجّل طلباً للعميل أولاً، ثم سجّل " + (type === "دفع عربون" ? "العربون" : "البيع") + " عليه");
       openModal({ kind: "close", reqId: r.id, to: DEAL_UPD[type] });
       return;
+    }
+    // «تمت الزيارة» here goes to the visit result (client 2026-12-02: one way to record a visit), so the booked visit
+    // closes, the offer gets the client's opinion and the request moves, as from «✓ تمت الزيارة» on the offer. The
+    // property chosen in the form picks which one; with no visit, offer or interest to attach it to, it is just logged.
+    if (type === "زار العقار") {
+      const openV = data.viewings.filter((v) => v.clientId === clientId && ["مجدولة", "مؤجلة"].includes(v.status)).sort((a, b) => a.at.localeCompare(b.at));
+      const v = openV.find((x) => props[0] && x.propertyId === props[0]) || openV.find((x) => reqId && x.requestId === reqId) || (openV.length === 1 ? openV[0] : undefined);
+      if (v) return openModal({ kind: "viewResult", viewingId: v.id });
+      const offers = data.proposals.filter((p) => p.clientId === clientId && ["أُرسل", "بانتظار الرد", "مهتم", "تم تحديد معاينة"].includes(p.status) && (!reqId || p.requestId === reqId));
+      const po = offers.find((p) => props[0] && p.propertyId === props[0]) || (offers.length === 1 ? offers[0] : undefined);
+      if (po) { const id = await quickOfferVisit(data, po); if (id) return openModal({ kind: "viewResult", viewingId: id }); }
+      const ints = (c?.interests || []).filter((x) => ["متابعة", "ممتاز"].includes(x.status));
+      const xi = ints.find((x) => props[0] && x.propertyId === props[0]) || (ints.length === 1 && !offers.length ? ints[0] : undefined);
+      if (xi && c) { const id = await quickInterestVisit(data, c, xi); if (id) return openModal({ kind: "viewResult", viewingId: id }); }
+      if (openV.length > 1 || offers.length > 1 || ints.length > 1) return toast("اختر العقار اللي زاره من خانة «العقار» فوق");
     }
     const from = nowStamp();
     let nx: string | null = null;

@@ -202,6 +202,14 @@ Bilingual content fields are stored as separate `_ar`/`_en` fields (not a nested
 | `updated_at` | timestamp | |
 | `updated_by` | string | staff uid |
 
+### Partner platform collections (2026-12-02)
+Licensed marketers and developers have their own login and are **never** in `staff`/`clients` — so none of the CRM's staff rules ever apply to them. Types in `lib/partner/types.ts`.
+- **`partners/{uid}`** — `name`, `email`, `phone`, `role` (`developer` \| `marketer`), `active`, `company`, `falNo` (marketer's REGA licence, checked by the team before opening the account), `created_at`. Created by managers from `/admin/partners`.
+- **`pprops/{id}`** — a property a developer offers: `developerId`, `title`, `type`, `city`, `district`, `priceFrom/To`, `areaFrom/To`, `message` (ready WhatsApp text), `images[{url,path}]`, `fileUrl`, `status` (`pending` \| `approved` \| `rejected` \| `withdrawn`), `marketerRatePct` (what the marketer earns, % of sale price, set by the team), `rejectNote`. **Never contains the developer's contact data** — the team reviews message/photos/file before approving.
+  - **`pprops/{id}/private/terms`** — `companyRatePct` (what the company earns from the developer). Staff only.
+- **`pclaims/{propertyId}_{phoneKey}`** — a marketer registering a client on a property he sent: `propertyId`, `propertyTitle`, `developerId`, `marketerId`, `marketerName`, `clientName`, `phone`/`phoneKey` (normalised), `status` (`sent` → `interested` → `reserve_req` → `reserved` → `contract` → `paid`; or `lost`/`rejected`), `note`, `sentAt`, `expiresAt` (30 days), `history[]`; set by the team on payment: `saleValue`, `marketerCommission`, `companyCommission`, `commissionStatus` (`due`/`paid`). The document id makes the same number on the same property impossible to register twice until the first registration expires.
+- Storage: developers upload under `partner/{uid}/…` (see `storage.rules`).
+
 ### Status Lifecycle (leads)
 ```
 new → contacted → interested → closed_won
@@ -229,6 +237,12 @@ These are requirements to implement and test, not final rule syntax:
 - **`settings`**
   - Public: `read` only (the public website needs the WhatsApp number/contact info with no login).
   - Authenticated staff: no special access. `write` restricted to `admin` only.
+
+- **`partners`, `pprops`, `pclaims`** (2026-12-02, see §5): partners are active accounts in `partners/{uid}` with a `role`.
+  - `partners`: a partner reads only his own doc; managers create/update/delete.
+  - `pprops`: a developer creates (always `pending`, no rate) and reads/edits only his own — an edit forces `pending` again and can never change `marketerRatePct`; a marketer reads only `approved`; staff read all, managers write. `private/terms` is staff-only.
+  - `pclaims`: a marketer creates only with `status == 'sent'`, his own id, the exact `propertyId_phoneKey` doc id, on an `approved` property, with a ~30-day expiry, and **only if `phones/{phoneKey}` does not exist** (the number isn't already a CRM client). Creating over an existing registration is allowed only after it expired (and wasn't reserved/sold). A marketer reads only his own and moves them only among `sent/interested/reserve_req/lost`; a developer reads registrations on his properties only from `reserve_req` onward and may set `reserved/contract/rejected`; managers do everything (sale value, commissions). A refused write reveals nothing about who holds the client.
+  - Staff (`sales`) get read access only; partners get no access to any CRM collection.
 
 Any change to these rules is a security-relevant change — must be reflected here immediately, and must have a corresponding test in `TESTING.md` §"Security Rules".
 
@@ -280,6 +294,15 @@ Any change to these rules is a security-relevant change — must be reflected he
 - [ ] Note: as scoped, this is receive-only (incoming messages → leads). It does not include sending replies through the CRM — the client would keep replying however they currently do (the regular app, if using a separate number) unless a two-way chat feature is explicitly requested later.
 
 ---
+
+### Phase 4 — Partner platform (client 2026-12-02: licensed marketers + developers)
+Flow: the developer adds a property with a ready message, photos and a file (no developer contact data) → the team reviews, approves and sets the commission rates → the marketer takes the message/files, sends them to his client, and **registers the client's number on that property** (his proof of the sale) → the registration moves `sent → interested → reserve_req → reserved → contract → paid` → the team records the paid sale and both commissions. The company earns from the developer; the marketer earns a share from us; any brokerage fee (سعي) from the buyer is between the marketer and the buyer and stays outside the platform.
+- [x] Data model + Security Rules + Storage rules written (§5, §6) — **not published yet**, needs publishing from the Firebase console before anything works live (see Update Log)
+- [x] Partner portal `/[locale]/partner` — developer: my properties, add/edit, reservation requests; marketer: available properties, property page (message, files, register client + WhatsApp), my clients and commissions
+- [x] Team screen `/admin/partners` — accounts (with FAL), property review + rates, registrations + payment/commission
+- [x] Login routes staff to `/admin` and partners to `/partner`
+- [ ] Publish `firestore.rules` and `storage.rules`, then test end to end with a real developer and marketer account
+- [ ] Open decisions: how a marketer's number matching a CRM client should be handled (currently refused), legal review of the brokerage/commission wording with REGA, contracts with developers and marketers
 
 ## 8) Website Structure (Public) — Page-by-Page Detail
 
@@ -361,6 +384,13 @@ Any change to these rules is a security-relevant change — must be reflected he
   RegisterInterestForm.tsx      -> the public lead-capture form on the offer detail page
   WhatsAppButton.tsx            -> WhatsAppLink (plain link, any surface) + FloatingWhatsApp (site-wide floating button)
   MetaPixel.tsx                 -> Meta Pixel (PageView + «Contact» on WhatsApp link clicks), public layout only
+  partner/PropForm.tsx          -> developer's add/edit property form (partner platform, §7 Phase 4)
+/app/[locale]/partner           -> partner portal (layout = guard + nav; page = developer/marketer home; new, edit/[id], property/[id], deals)
+/app/[locale]/admin/partners    -> team: accounts, property approval + rates, registrations + commissions
+/lib/partner
+  types.ts, constants.ts        -> Partner/PProp/Claim types, labels, 30-day registration window
+  api.ts                        -> Firestore access (accounts, properties, registrations, commissions)
+  auth.tsx                      -> PartnerAuthProvider / usePartnerAuth (the `partners/{uid}` doc)
 /i18n
   routing.ts, navigation.ts, request.ts  -> next-intl config
 /public
@@ -419,6 +449,14 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-12-02** — **«تمت الزيارة» in «تحديث» opens the visit result.** Client asked how a visit is recorded and whether anything is mixed up. Five places record a visit; four open «نتيجة الزيارة» (`viewingResult`: closes the viewing, sets the offer's status, moves the request, sets the follow-up). «تحديث» with «تمت الزيارة» (`زار العقار`) only wrote the log, so the booked viewing stayed open (the client came back under «اتصال بعد الزيارة») and the offer kept «أُرسل». Now `UpdateModal` sends it to the visit result: the open viewing (the chosen property's, the request's, or the only one), else the offer (`quickOfferVisit`), else the interest (`quickInterestVisit`); with several and no property chosen it asks to pick the property; with nothing to attach it to it is logged as before. Data check the same day: 4 open requests belong to clients marked «غير مهتم»/«مغلق»; 1 offer and 1 viewing belong to deleted clients (rows show «حذف»); nothing else out of place.
+- **2026-12-02** — **Partner platform: local demo gateway with three dashboards (nothing published).** Client: it is a different business from Bin Slmah (needs its own name/brand; recommended a separate project and Firebase project), wants a local-only demo, luxurious look, and the marketer must see updates on his clients. New `app/[locale]/partner-demo/` (`page.tsx` gateway → `marketer.tsx`, `developer.tsx`, `admin.tsx`, shared `data.ts` in-memory store and `ui.tsx`; made-up data, resets on reload, no Firebase). **Delete this folder before any deploy.** Real code additions: status `deposit` («تم دفع العربون», `lib/partner/constants.ts`, rules), `Claim.marketerSeenAt` + `markClaimSeen()` (marketer may update only that field), «جديد» badge/updates banner on `/partner/deals`, developer «تم دفع العربون» button. Checked: `tsc` clean, gateway + marketer/developer views render, a developer confirmation shows as a new update on the marketer's side. Rules remain unpublished and untested on the emulator. Affects §5, §6, §10.
+- **2026-12-02** — **Partner platform (marketers + developers): built locally, rules not published, nothing deployed.** Client: a platform where the company signs licensed marketers and developers, each with their own user; the developer posts the property with a message, photos and a file without their data; the marketer takes them, sends them to the client, and records the client's number on that property; the company earns from the developer and the marketer earns a share from the company, and may take a brokerage fee (سعي) from the buyer himself. After the discussion the client said «ابدا».
+  - **Design decisions (mine, to revisit):** partners live in their own `partners` collection, never in `staff`, so the CRM's rules (every active staff member reads all clients) can't apply to them; a client number registered on a property can't be registered again for 30 days (doc id `propertyId_phone`), and a number that is already a CRM client is refused through `phones/{n}` in the rules; the marketer's rate is on the property doc, the company's rate in a staff-only `private/terms` doc; the developer sees a client only from a reservation request onward; any edit by a developer sends the property back to approval; brokerage from the buyer is not tracked.
+  - **Code:** `lib/partner/*`, `app/[locale]/partner/*` (portal), `components/partner/PropForm.tsx`, `app/[locale]/admin/partners/page.tsx` (+ sidebar item «الشركاء» for managers), the login page now sends partners to `/partner`; `createLogin()` extracted from `createStaffAccount()` in `lib/staff-client.ts` and reused for partner accounts; `uploadOfferImage/uploadOfferPdf` take an optional folder.
+  - **Rules:** `firestore.rules` (`partners`, `pprops`, `pprops/*/private`, `pclaims`) and `storage.rules` (`partner/{uid}/…`) are written in the repo only. There is no Firebase CLI or Java here, so they were not run against the emulator — they must be published from the Firebase console and tested with real accounts before use.
+  - **Checked:** `tsc` clean, eslint clean apart from the usual warnings, `/ar/partner` loads and redirects a signed-out visitor to the login with no console errors. **Not checked:** any signed-in flow (needs the rules published and a developer and a marketer account).
+  - Affects §5, §6, §7 (new Phase 4), §10.
 - **2026-12-02** — **A property sent on WhatsApp is always recorded; unknown numbers become clients.** Client: «اذا ارسلت لعميل عقار الى الواتس اب يتسجل اهتمامات + واذا كان عنده طلبات يتسجل العروض المرسلة حتى لو كان العميل مب مسجل بالنظام سجله مجرد ما ارسل». New `recordWaSend` (`lib/crm/actions.ts`): with an open request the property becomes an offer on it (`reqSent`: offer, stage, call in 3 days); without one it becomes an interest «متابعة» due in 3 days (note «أُرسل له على واتساب», log «… سُجّل اهتمام»); both mark `sentProps`. Before, a client without a request only got the send mark. New `clientForNumber`: a number typed in «📤 إرسال للعميل», or an unknown chat in «🏠 إرسال عقار», is matched to the client who has it or saved as a new client («غير متوفر», source «واتساب», assigned to the sender) before the send, so his photos link is tracked too. A wrong number or one taken by a client the user can't see is sent without saving. Used by `SendZipToClient` and `WaSendProperty` (the WhatsApp page passes the chat's number). Sends from «من جوالي» (wa.me) can't be known and are not recorded.
 - **2026-12-02** — **«مين شاف العقارات»: opens in their own place, by property.** Client: «تشيل الخانة… وتخليها في قسم لحال ويكون شكلها اوضح وارتب… في قسم العقارات فرعي». New page `app/[locale]/admin/views/page.tsx`, a third tab in العقارات (`PropertyTabs`: مخزون العقارات / عقارات الموقع / مين شاف العقارات; red badge = clients who opened today, `viewsToday`). One card per property (photo, number, title, district, last open, «👁 N عملاء», «🔥 N»), and under it each client who opened the photos link: times opened («🔥» from two), last and first time, the employee (managers), call/WhatsApp and «ملف العميل». Filters الكل / 🔥 فتح أكثر من مرة / اليوم and a search by property or client. Employees see their own clients. The pills beside names (home, offer rows, client file), the client-file box and the properties-list badge were removed, and `components/crm/FileOpens.tsx` deleted.
 - **2026-12-01** — **Back to the old messages; only the Drive photos link is tracked.** Client: «نرجع… ملف pdf… خله نفس قبل بالضبط وكل شيء». «📤 إرسال للعميل» and «🏠 إرسال عقار» send exactly as before the tracked links: the property message and the photos link, then the project file attached as a PDF, in the old order and text. The only difference: for a saved client the Google Drive link (inside the message and in «الفيديوهات والصور») is his own /f/<code> link, so opening the photos is counted. The WhatsApp card builder in wa-server/server.mjs was removed (messages have no link card, as before). The labels now read «👁 فتح الصور مرة / 🔥 مرتين» and «👁 فتح الصور N من M عميل». The /f/ route, Open Graph page and ?meta=1 stay (harmless).
