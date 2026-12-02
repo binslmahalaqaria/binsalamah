@@ -14,7 +14,6 @@ import { ageDays, fmtVisit, money, relDay, today } from "@/lib/crm/util";
 import { ContactIcons, Kebab, PhoneTag, Pill } from "./ui";
 import { PostponeButton } from "./Postpone";
 import { AutoFollowTag } from "./AutoFollowTag";
-import { OpensPill } from "./FileOpens";
 import { offerMessage } from "./Interests";
 
 /** `postpone` (home «عروض بانتظار رد العميل», client 2026-11-15): shows the client's follow-up date and «⏰ تأجيل». */
@@ -52,7 +51,6 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
           {showClient && <PhoneTag phone={c?.phone} name={c?.name} />}
           <span className="text-[13.5px]">{pr?.ref ? "#" + pr.ref + " " : ""}{pr?.title || p.propertyTitle || "عقار محذوف"}{p.unit ? " — " + p.unit : ""}</span>
           {!p.propertyId && <Pill tone="muted">غير مضاف</Pill>}
-          {p.propertyId && <OpensPill c={c} pid={p.propertyId} />}
           {!orphan && <AutoFollowTag part="pill" {...followProps} />}
           <Pill tone={PROP_TONE[p.status]}>{p.status}</Pill>
           {orphan && <Pill tone="hot">{c ? "الطلب محذوف" : "العميل محذوف"}</Pill>}

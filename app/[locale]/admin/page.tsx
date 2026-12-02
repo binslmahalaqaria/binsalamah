@@ -25,7 +25,6 @@ import { ContactIcons, Empty, PageHeader, PhoneTag, Pill } from "@/components/cr
 import { TaskRow } from "@/components/crm/TaskRow";
 import { toggleTodo, usePrivateTodos } from "@/components/crm/PrivateTodos";
 import { TempPill } from "@/components/crm/bits";
-import { OpensPill } from "@/components/crm/FileOpens";
 import { ProposalRow, ViewingRow } from "@/components/crm/Journey";
 import { InterestList, ReqInterestList, dueInterests, dueReqInterests, isOpenInterest, offerMessage, staffMessage } from "@/components/crm/Interests";
 
@@ -276,7 +275,7 @@ export default function HomeDashboard() {
   const reqRow = ({ c, r }: { c: Client; r: Request }, action: ReactNode, withWhy = false, noPostpone = false, waText?: string) => (
     <div key={r.id} className="crm-row grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 cursor-pointer" onClick={() => openClient(c.id, r.id)}>
-        <div className="flex flex-wrap items-center gap-1.5"><b className="font-heading">{c.name}</b><PhoneTag phone={c.phone} name={c.name} /><TempPill t={c.temp} /><OpensPill c={c} /><Pill tone={REQ_TONE[r.status || "جديد"]}>{lbl(r.status || "جديد")}</Pill></div>
+        <div className="flex flex-wrap items-center gap-1.5"><b className="font-heading">{c.name}</b><PhoneTag phone={c.phone} name={c.name} /><TempPill t={c.temp} /><Pill tone={REQ_TONE[r.status || "جديد"]}>{lbl(r.status || "جديد")}</Pill></div>
         <div className="truncate text-[13px] text-[var(--crm-ink-2)]">{wantLine(data, c)}</div>
         {withWhy && (() => { const x = callReason(c, r); return (
           <>

@@ -7,6 +7,8 @@
 import { useCrm } from "@/lib/crm/store";
 import { NO_RESP } from "@/lib/crm/constants";
 import { SubTabs } from "./ui";
+import { workClients, type CrmData } from "@/lib/crm/logic";
+import { localDay, today } from "@/lib/crm/util";
 import { dueInterests, dueReqInterests } from "./Interests";
 
 /** العملاء: all clients / those who did not answer (the numbers list is its own section, «الأرقام»). */
@@ -20,13 +22,19 @@ export function ClientTabs() {
 
 /** العقارات: the team's inventory / what is listed on the public website. */
 export function PropertyTabs() {
-  const { previewAs } = useCrm();
+  const { data, previewAs } = useCrm();
   return <SubTabs tabs={[
     { href: "/admin/properties", label: "مخزون العقارات" },
     // The website screens write through their own helpers, so they are left out of the read-only preview.
     { href: "/admin/offers", label: "عقارات الموقع", show: !previewAs },
+    // Who opened the photos link we sent, by property (client 2026-12-02: «في قسم العقارات فرعي»); red = opened today.
+    { href: "/admin/views", label: "مين شاف العقارات", badge: viewsToday(data) || undefined, alert: true },
   ]} />;
 }
+
+/** Clients who opened a photos link today (my clients; a manager: everyone). */
+export const viewsToday = (d: CrmData) =>
+  workClients(d).filter((c) => Object.values(c.fileOpens || {}).some((v) => Object.values(v || {}).some((x) => x?.last && localDay(x.last) === today()))).length;
 
 /** الطلبات: requests / the raw website forms (already turned into requests, plus job applications). */
 export function RequestTabs() {

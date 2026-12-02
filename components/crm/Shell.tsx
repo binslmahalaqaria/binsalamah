@@ -98,7 +98,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
       ...(data.isMgr || can(data, "recordDeals") ? [{ href: "/admin/invoices", k: "leads", label: "الفواتير" }] : []),
     ]],
     // Website listings and website enquiries are tabs of العقارات and الطلبات (one place for each thing).
-    ["المخزون", [{ href: "/admin/properties", k: "props", label: "العقارات", also: ["/admin/offers"] }]],
+    ["المخزون", [{ href: "/admin/properties", k: "props", label: "العقارات", also: ["/admin/offers", "/admin/views"] }]],
     ["الفريق", [
       ...(data.isMgr ? [{ href: "/admin/manager", k: "sales", label: "لوحة المدير", also: ["/admin/report"] }] : []),
       ...(can(data, "whatsapp") ? [{ href: "/admin/whatsapp", k: "wa", label: "واتساب" }] : []),

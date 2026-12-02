@@ -10,7 +10,6 @@ import { SendZipToClient } from "@/components/crm/SendZipToClient";
 import type { Offer } from "@/lib/types";
 import { Link } from "@/i18n/navigation";
 import { useCrm } from "@/lib/crm/store";
-import { PropOpens } from "@/components/crm/FileOpens";
 import { parseBudget } from "@/lib/budget";
 import { OWNERK, OWNERK_TONE, PSTATUS, PSTATUS_TONE } from "@/lib/crm/constants";
 import {
@@ -142,7 +141,6 @@ export default function PropertiesPage() {
                   <h3 className="text-[15px]">{p.ref ? <span className="num me-1.5 rounded-md bg-[var(--crm-surface-2)] px-1.5 py-0.5 text-[12.5px] text-[var(--crm-ink-2)]">#{p.ref}</span> : null}{p.title}</h3>
                   {p.createdBy && <span className="text-[12px] text-[var(--crm-ink-3)]">أضافه: {nameOf(data, p.createdBy)}</span>}
                   <div className="font-heading text-[19px] text-[var(--crm-gold-ink)]">{propPrice(p)} {p.priceNote && <small className="font-sans text-xs text-[var(--crm-ink-3)]">{p.priceNote}</small>}</div>
-                    <PropOpens p={p} />
                   <div className="flex flex-wrap gap-1.5">
                     {p.district && <span className="crm-chip">{p.district}</span>}
                     {specs.map((s) => <span key={s} className="crm-chip">{s}</span>)}

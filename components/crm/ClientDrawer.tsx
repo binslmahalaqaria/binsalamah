@@ -11,7 +11,6 @@ import { Chip, ContactIcons, Empty, Icon, Kebab, Pill } from "./ui";
 import { SendRequestButton, WaChatButton } from "./WaButtons";
 import { DealBox, DemandChips, JourneyBox, Stepper } from "./bits";
 import { SentBadge } from "./SentBadge";
-import { FileOpens, OpensPill } from "./FileOpens";
 import { SOLD_ST, TEMPS, lbl } from "@/lib/crm/constants";
 import { TaskRow } from "./TaskRow";
 import { ProposalRow, ViewingRow } from "./Journey";
@@ -56,7 +55,6 @@ export function ClientDrawer() {
             <div className="min-w-0">
               <h2 className="mb-1 text-[19px]">{c.name}</h2>
               <div className="flex flex-wrap gap-1.5">
-                <OpensPill c={c} />
                 {/* Interest level: one tap to change (ساخن / دافئ / بارد). */}
                 <select aria-label="درجة الاهتمام" className="crm-quiet !py-0 !text-[12.5px] font-semibold" value={c.temp || ""}
                   onChange={async (e) => { await setTemp(data, c, e.target.value); toast("درجة الاهتمام: " + (e.target.value || "لم يُحدد")); }}>
@@ -132,7 +130,6 @@ export function ClientDrawer() {
               <h3 className="text-[14.5px]">طلبات العميل</h3>
               <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "request", preset: { clientId: c.id, assignee: c.assignee || data.uid } })}>+ طلب جديد</button>
             </div>
-            <FileOpens c={c} />
             {reqs.length ? (
               reqs.map((r) => {
                 const mc = data.props.filter((p) => match(r, p)).length;
