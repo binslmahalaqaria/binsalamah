@@ -282,6 +282,9 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
       const bad = phoneProblem(phone);
       if (bad) return toast(bad);
       const dup = findDup(data, phone);
+      // Client 2026-12-03: the number is a client with an open request → refused, recorded as a sent offer instead.
+      const dupReq = dup ? data.requests.find((r) => r.clientId === dup.id && OPEN_REQ(r)) : undefined;
+      if (dupReq) { toast("لديه طلب قائم — سجّله في العروض المرسلة"); return openModal({ kind: "offersSent", reqId: dupReq.id }); }
       if (dup) return toast(dupMsg(data, dup));
     }
     setBusy(true);
