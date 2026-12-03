@@ -270,7 +270,8 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
 
   async function save() {
     if (!clientId && !name.trim()) return toast("اختر عميلاً موجوداً أو اكتب اسم العميل");
-    if (openReq) return toast("هذا العميل له طلب — سجّل العقار من «تحديث» في ملفه");
+    // Client 2026-12-03: refused; a client with an open request gets the property as a sent offer on it.
+    if (openReq) { toast("لديه طلب قائم — سجّله في العروض المرسلة"); return openModal({ kind: "offersSent", reqId: openReq.id }); }
     const typed = extras.filter((x) => x.title.trim());
     if (extras.some((x) => !x.title.trim() && x.details.trim())) return toast("اكتب اسم العقار غير المضاف");
     if (!picked.length && !typed.length) return toast("اختر العقار الذي استفسر عنه");
@@ -322,8 +323,8 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
         {preset && <Field label="العميل"><input value={preset.name} disabled aria-label="العميل" /></Field>}
         {openReq && (
           <div className="grid justify-items-start gap-1.5 rounded-lg bg-[var(--crm-warn-soft)] px-2.5 py-2 text-[13px] text-[var(--crm-warn)]">
-            <span><b>هذا العميل له طلب.</b> الاهتمام يتسجل من «تحديث» في ملفه: اختر العقار، أو «+ عقار غير مضاف»، ويروح لعروض طلبه ويظهر في الاهتمامات.</span>
-            <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "update", clientId, type: "استفسر", reqId: openReq.id })}>افتح التحديث</button>
+            <span><b>لديه طلب قائم{openReq.ref ? " (ط-" + openReq.ref + ")" : ""}.</b> ما يتسجل له اهتمام — سجّل العقار في العروض المرسلة على طلبه.</span>
+            <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "offersSent", reqId: openReq.id })}>سجّله في العروض المرسلة</button>
           </div>
         )}
         {!clientId && (
