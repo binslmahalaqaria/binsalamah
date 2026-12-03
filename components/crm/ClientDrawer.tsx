@@ -149,8 +149,8 @@ export function ClientDrawer() {
                           {mc ? mc + " عقار مناسب" : "لا يوجد عقار مطابق"}
                         </button>
                         <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "update", clientId: c.id, reqId: r.id, type: "تم إرسال الموقع", propertyId: data.props.find((p) => match(r, p))?.id })}>تم إرسال الموقع</button>
-                        {/* Client 2026-12-03: a visible place to record any property sent on this request (2nd, 3rd…). */}
-                        <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "offersSent", reqId: r.id })}>📤 تسجيل عرض مرسل</button>
+                        {/* Client 2026-12-03: a visible place to record any property sent on this request (2nd, 3rd…); only at «تم إرسال عروض». */}
+                        {r.status === "أرسلنا خيارات" && <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "offersSent", reqId: r.id })}>📤 تسجيل عرض مرسل</button>}
                         <Kebab items={[
                           can(data, "recordDeals") && { label: "تسجيل عربون", onClick: () => openModal({ kind: "close", reqId: r.id, to: "عربون" }) },
                           can(data, "recordDeals") && { label: "تم البيع", onClick: () => openModal({ kind: "close", reqId: r.id, to: "تم البيع" }) },
