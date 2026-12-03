@@ -212,6 +212,8 @@ export function reqMenu(data: CrmData, r: Request, open: (m: Modal) => void): Ke
     // First: edit every detail of the request (type, purpose, zone, districts, budget, payment, owner, notes…).
     { label: "✎ تعديل تفاصيل الطلب", onClick: () => open({ kind: "request", id: r.id }) },
     !!c && { label: "تسجيل تحديث أو نتيجة اتصال", onClick: () => open({ kind: "update", clientId: c.id, reqId: r.id }) },
+    // Client 2026-12-03: record any property sent on the request (the 2nd, 3rd…), not only when the stage first moves.
+    OPEN_REQ(r) && { label: "📤 تسجيل عرض مرسل", onClick: () => open({ kind: "offersSent", reqId: r.id }) },
     deals && sold && { label: "تعديل بيانات " + (r.status === "تم البيع" ? "البيع" : "العربون"), onClick: () => open({ kind: "close", reqId: r.id, to: r.status }) },
     deals && sold && { label: "إلغاء " + (r.status === "تم البيع" ? "البيع" : "العربون"), onClick: () => open({ kind: "cancel", reqId: r.id }) },
     data.isMgr && { label: "⇄ تحويل الطلب لموظف آخر", onClick: () => open({ kind: "transfer", reqId: r.id }) },

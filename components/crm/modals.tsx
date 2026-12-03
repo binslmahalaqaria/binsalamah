@@ -518,10 +518,10 @@ function OffersSentModal({ reqId }: { reqId: string }) {
               // «ارسلت له عرض ولا انكتب… ما تحدد له موعد متابعة»). advanceOnSend does not rewrite the client, so the log stays.
               await advanceOnSend(r);
               await applyUpdate(data, r.clientId, "تم إرسال التفاصيل", c?.noCall ? null : addDays(3), "أُرسل «" + typed.map((x) => x.title.trim()).join("»، «") + "»", null, { call: false, reqId: r.id });
-            } else if (!pick.length) await setReqStage(r.id, "أرسلنا خيارات", data);
+            } else if (!pick.length && ["جديد", "جاري البحث"].includes(r.status || "جديد")) await setReqStage(r.id, "أرسلنا خيارات", data);
             if (noFollow && r.clientId) await skipNewFollows(r.clientId, from, data.uid);
             const n = pick.length + typed.length;
-            toast("انتقل الطلب إلى: تم إرسال عروض" + (n ? " (" + n + " عرض)" : ""));
+            toast(["جديد", "جاري البحث"].includes(r.status || "جديد") ? "انتقل الطلب إلى: تم إرسال عروض" + (n ? " (" + n + " عرض)" : "") : n ? "سُجّل " + n + " عرض مرسل" : "ما اخترت عقار");
             closeModal();
           } catch { toast("تعذّر الحفظ، يرجى المحاولة مجدداً"); setBusy(false); }
         }}>حفظ</button>
