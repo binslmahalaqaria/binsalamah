@@ -10,6 +10,17 @@ const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 export const enDigits = (s: string) =>
   /[٠-٩۰-۹]/.test(s) ? s.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d))) : s;
 
+/**
+ * Reads a search box as a record number (client 2026-12-06: «ترقيم الطلبات والعقارات… في البحث يظهر»).
+ * «ط-12» / «ط12» = request 12, «#12» = property 12, a bare «12» = either; up to 4 digits, so a mobile is never taken.
+ */
+export function refQuery(q: string): { req: number | null; prop: number | null } | null {
+  const m = enDigits(q.trim()).match(/^(ط|#)?[-\s]*([1-9]\d{0,3})$/);
+  if (!m) return null;
+  const n = Number(m[2]);
+  return { req: m[1] === "#" ? null : n, prop: m[1] === "ط" ? null : n };
+}
+
 /** Parses user-typed numbers, accepting Arabic-Indic digits and thousands separators. */
 export function num(v: unknown): number | null {
   if (v == null || v === "") return null;

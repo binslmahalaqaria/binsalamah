@@ -1003,7 +1003,8 @@ export async function assignPropRefs(d: CrmData) {
       const cRef = doc(db, "counters", "props"), pRef = doc(db, "properties", p.id);
       const [c, cur] = await Promise.all([tx.get(cRef), tx.get(pRef)]);
       if (!cur.exists() || cur.data().ref) return;
-      const n = (c.exists() ? Number(c.data().last) || 0 : 0) + 1;
+      // Never below a number already in use, even if the counter fell behind (client 2026-12-06: «خله دقيق»).
+      const n = Math.max(c.exists() ? Number(c.data().last) || 0 : 0, ...d.props.map((x) => x.ref || 0)) + 1;
       tx.set(cRef, { last: n }, { merge: true });
       tx.update(pRef, { ref: n });
     });
@@ -1031,7 +1032,7 @@ export async function assignRequestRefs(d: CrmData) {
       const cRef = doc(db, "counters", "requests"), rRef = doc(db, "requests", r.id);
       const [c, cur] = await Promise.all([tx.get(cRef), tx.get(rRef)]);
       if (!cur.exists() || cur.data().ref) return;
-      const n = (c.exists() ? Number(c.data().last) || 0 : 0) + 1;
+      const n = Math.max(c.exists() ? Number(c.data().last) || 0 : 0, ...d.requests.map((x) => x.ref || 0)) + 1;
       tx.set(cRef, { last: n }, { merge: true });
       tx.update(rRef, { ref: n });
     });

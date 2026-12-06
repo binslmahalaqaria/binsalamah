@@ -6,7 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { useCrm } from "@/lib/crm/store";
 import { PROP_OPEN, PROP_ST } from "@/lib/crm/constants";
 import { members, nameOf } from "@/lib/crm/logic";
-import { today } from "@/lib/crm/util";
+import { refQuery, today } from "@/lib/crm/util";
 import { Empty, PageHeader, Select } from "@/components/crm/ui";
 import { ProposalRow } from "@/components/crm/Journey";
 import { RequestTabs } from "@/components/crm/PageTabs";
@@ -26,7 +26,14 @@ export default function ProposalsPage() {
   if (who) list = list.filter((p) => p.assignee === who);
   // Search by client name or number, or the property.
   const needle = q.trim();
-  if (needle) list = list.filter((p) => {
+  // A number is matched exactly (client 2026-12-06): «#14» = property 14 (it used to match #140 too), «ط-3» = request 3,
+  // a bare «14» = either.
+  const rq = refQuery(needle);
+  if (rq) list = list.filter((p) => {
+    const pr = data.props.find((x) => x.id === p.propertyId), r = data.requests.find((x) => x.id === p.requestId);
+    return (rq.prop !== null && pr?.ref === rq.prop) || (rq.req !== null && r?.ref === rq.req);
+  });
+  else if (needle) list = list.filter((p) => {
     const c = data.clients.find((x) => x.id === p.clientId), pr = data.props.find((x) => x.id === p.propertyId);
     return [c?.name, c?.phone, pr?.title, p.propertyTitle, pr?.ref ? "#" + pr.ref : ""].some((v) => String(v || "").includes(needle));
   });
@@ -45,7 +52,7 @@ export default function ProposalsPage() {
       <div className="crm-card mb-3 flex flex-wrap items-center gap-2 p-2.5">
         <Select value={st} onChange={setSt} options={[["open", "القائمة"], ["due", "حان موعد متابعتها (" + dueN + ")"], ...PROP_ST.map((x) => [x, x] as [string, string])]} blank="كل الحالات" />
         {data.isMgr && <Select value={who} onChange={setWho} options={members(data).map((id) => [id, "عملاء " + nameOf(data, id)] as [string, string])} blank="كل الموظفين" />}
-        <input className="min-w-[180px] flex-1" value={q} placeholder="بحث باسم العميل أو الجوال أو العقار" onChange={(e) => setQ(e.target.value)} />
+        <input className="min-w-[180px] flex-1" value={q} placeholder="بحث باسم العميل أو الجوال أو العقار أو الرقم (#14 / ط-3)" onChange={(e) => setQ(e.target.value)} />
         <span className="muted ms-auto text-[13px]">{list.length} عرض</span>
       </div>
       {!list.length ? <Empty><span className="grid justify-items-center gap-2.5">لا توجد عروض بهذا الفلتر. تُسجَّل العروض تلقائياً عند إرسال عقار لعميل من صفحة الطلبات.<Link href="/admin/requests" className="crm-btn primary">اذهب إلى الطلبات</Link></span></Empty>

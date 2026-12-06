@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { propById } from "@/lib/crm/logic";
-import { today } from "@/lib/crm/util";
+import { refQuery, today } from "@/lib/crm/util";
 import { Empty, PageHeader, RadioChips, Select } from "@/components/crm/ui";
 import { InterestList, interestItems, isOpenInterest } from "@/components/crm/Interests";
 import { RequestTabs } from "@/components/crm/PageTabs";
@@ -29,9 +29,12 @@ export default function InterestsPage() {
   // Only clients without a request (client 2026-11-10): with a request their interests are offers «مهتم» in العروض
   // and the client file, not here.
   const count = (k: string) => new Set(inTab(k).map(({ c }) => c.id)).size;
+  // «#14» or «14» = property number 14, matched exactly (client 2026-12-06).
+  const pq = refQuery(needle)?.prop ?? null;
   const list = inTab(tab)
     .filter(({ c, x }) => (!pid || x.propertyId === pid)
-      && (!needle || [c.name, c.phone, title(x.propertyId, x.propertyTitle), x.note].some((v) => String(v || "").includes(needle))))
+      && (!needle || (pq !== null ? propById(data, x.propertyId)?.ref === pq
+        : [c.name, c.phone, title(x.propertyId, x.propertyTitle), x.note].some((v) => String(v || "").includes(needle)))))
     .sort((a, b) => tab === "closed" ? String(b.x.at).localeCompare(String(a.x.at)) : String(a.x.followUp).localeCompare(String(b.x.followUp)));
   const props = Array.from(new Map(all.map(({ x }) => [x.propertyId || "", title(x.propertyId, x.propertyTitle)])).entries()).filter(([id]) => id);
 
@@ -44,7 +47,7 @@ export default function InterestsPage() {
         <RadioChips options={TABS.map(([k, l]) => [k, l + " (" + count(k) + ")"] as [string, string])} value={tab} onChange={setTab} />
       </div>
       <div className="mb-3 grid gap-2 sm:grid-cols-2">
-        <input value={q} placeholder="بحث بالاسم أو الجوال أو العقار" onChange={(e) => setQ(e.target.value)} />
+        <input value={q} placeholder="بحث بالاسم أو الجوال أو العقار أو رقمه (#14)" onChange={(e) => setQ(e.target.value)} />
         <Select value={pid} onChange={setPid} blank="كل العقارات" options={props} ariaLabel="العقار" />
       </div>
       <div className="crm-card overflow-hidden">

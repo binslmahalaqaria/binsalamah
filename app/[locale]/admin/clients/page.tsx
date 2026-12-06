@@ -8,7 +8,7 @@ import {
   demandOf, matchesFor, members, nameOf, propById, reqsOf, typesOf, visibleClients, wantLine, can } from "@/lib/crm/logic";
 import { assignClient } from "@/lib/crm/actions";
 import type { Client } from "@/lib/crm/types";
-import { exportCsv, fmtStamp, fmtVisit, num, relDay, today } from "@/lib/crm/util";
+import { exportCsv, fmtStamp, fmtVisit, num, refQuery, relDay, today } from "@/lib/crm/util";
 import { ContactIcons, Empty, Kebab, PageHeader, PhoneTag, Pill, Select } from "@/components/crm/ui";
 import { SentBadge } from "@/components/crm/SentBadge";
 import { TempPill } from "@/components/crm/bits";
@@ -29,7 +29,11 @@ export default function ClientsPage() {
 
   let list = visibleClients(data).slice();
   const qq = q.trim();
-  if (qq)
+  // A request number («ط-12», or «12» when a request has it) finds that request's client only.
+  const rq = refQuery(qq)?.req ?? null;
+  const reqOwner = rq !== null ? data.requests.find((r) => r.ref === rq)?.clientId : undefined;
+  if (reqOwner) list = list.filter((c) => c.id === reqOwner);
+  else if (qq)
     list = list.filter((c) => {
       const d = demandOf(data, c);
       return [c.name, c.phone, d.districts, c.notes, d.requirements, nameOf(data, c.assignee), d.bank].join(" ").includes(qq);
@@ -50,6 +54,8 @@ export default function ClientsPage() {
   if (F.due === "late") list = list.filter((c) => c.nextCall && c.nextCall < today());
   if (F.due === "today") list = list.filter((c) => c.nextCall === today());
   if (F.due === "none") list = list.filter((c) => !c.nextCall);
+  // A request number finds its client whatever the status or filters, like the requests page does.
+  if (reqOwner) list = visibleClients(data).filter((c) => c.id === reqOwner);
   list.sort((a, b) => (a.nextCall || "9").localeCompare(b.nextCall || "9"));
   const nF = Object.values(F).filter(Boolean).length;
 
@@ -124,7 +130,7 @@ export default function ClientsPage() {
         } />
       {moving && data.isMgr && <TransferClients onClose={() => setMoving(false)} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث بالاسم أو الجوال أو الحي" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث بالاسم أو الجوال أو الحي أو رقم الطلب (ط-12)" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className="crm-btn" aria-expanded={showF} onClick={() => setShowF((v) => !v)}>
           فلترة{nF > 0 && <span className="num rounded-full bg-[var(--crm-ink)] px-1.5 text-[11px] text-white">{nF}</span>}
         </button>
