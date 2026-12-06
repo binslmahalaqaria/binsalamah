@@ -27,7 +27,7 @@ import { setPreviewMode } from "./preview";
 
 export type Modal =
   | { kind: "client"; id?: string }
-  | { kind: "request"; id?: string; preset?: Partial<Request> & { _clientName?: string; _newName?: string; _newPhone?: string; _interestId?: string } }
+  | { kind: "request"; id?: string; preset?: Partial<Request> & { _clientName?: string; _newName?: string; _newPhone?: string; _interestId?: string; _altReason?: string; _opId?: string } }
   | { kind: "property"; id?: string }
   | { kind: "task"; id?: string; preset?: Partial<Task> }
   | { kind: "update"; clientId: string; type?: string; propertyId?: string; reqId?: string }

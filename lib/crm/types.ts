@@ -61,6 +61,9 @@ export interface Client {
   nextCall: string | null;
   /** The employee chose «بدون موعد» on purpose: nothing sets a call date by itself until someone sets one. */
   noCall?: boolean;
+  /** Ids of the last results saved from «متابعات اليوم» (2026-12-06): a second click or a retry of the same save is
+   *  recognised and not recorded twice. */
+  followOps?: string[];
   visitAt: string | null;
   visitProperty?: string | null;
   visitConfirmed?: boolean;
@@ -202,6 +205,10 @@ export interface Request extends Demand {
   /** Notes printed on the receipt (e.g. terms agreed for this deposit). */
   receiptNote?: string | null;
   sent?: string[];
+  /** The interest this request was opened from («ما ناسبه ويبي بديل» in «متابعات اليوم», 2026-12-06). */
+  fromInterestId?: string | null;
+  /** Why the request was closed from «متابعات اليوم» («لم يعد يبحث»). */
+  closeNote?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -216,6 +223,10 @@ export interface Task {
   priority: string | null;
   clientId: string | null;
   propertyId: string | null;
+  /** The follow-up action this task is about (`offer`/`interest`/`viewConfirm`/`viewResult`/`request` + record id;
+   *  2026-12-06): it then shows once, on that card in «متابعات اليوم», and is done when the card's result is saved. */
+  linkKind?: string | null;
+  linkId?: string | null;
   notes: string | null;
   done: boolean;
   doneAt?: string | null;

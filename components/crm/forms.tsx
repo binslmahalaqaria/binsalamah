@@ -13,6 +13,8 @@ import {
   BUYER_TYPES, CSTATUS, DISTRICTS, FACING, FLOORS, OWNERK, PAY, PRIO, PSTATUS, REQ, SOLD_ST, TEMPS, TO_CONTACT, lbl } from "@/lib/crm/constants";
 import {
   allDistricts, clientById, members, mustCall, nameOf, OPEN_REQ, propSummary, unitsOf, visibleClients, type CrmData, can } from "@/lib/crm/logic";
+import { createRequestFromInterest, FollowError } from "@/lib/crm/follow-ops";
+import { fireRun } from "@/lib/crm/follow-run";
 import { toggleTask, assignClient, interestsToOffers, createClient, setPropRef, deleteClient, isBadPhone, isPhoneTaken, nextAssignee, PHONE_TAKEN, releaseUnit, remove, updateClient, write, writeProperty } from "@/lib/crm/actions";
 import type { Client, Property, Request, Task, Unit } from "@/lib/crm/types";
 import { fmtStamp, normPhone, nowStamp, num, phoneProblem, splitList, today } from "@/lib/crm/util";
@@ -212,7 +214,7 @@ const withCurrent = (list: string[], cur: (string | null | undefined)[]) =>
 /* ====================================================================== */
 /* Request                                                                */
 /* ====================================================================== */
-export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Request> & { _clientName?: string; _newName?: string; _newPhone?: string; _interestId?: string } }) {
+export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Request> & { _clientName?: string; _newName?: string; _newPhone?: string; _interestId?: string; _altReason?: string; _opId?: string } }) {
   const { data, closeModal, openModal, toast } = useCrm();
   const rec = id ? data.requests.find((r) => r.id === id) : undefined;
   const base: Partial<Request> = rec || preset || {};
@@ -290,6 +292,18 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
         propertyId: f.propertyId || null, unit: f.unit || null, price: num(f.price), commissionPct: num(f.commissionPct) ?? 2.5,
         updatedAt: nowStamp(),
       };
+      // «ما ناسبه ويبي بديل» from «متابعات اليوم» (2026-12-06): the request, the original interest (closed, linked to
+      // it) and the property's result are saved together in one transaction; a second click opens no second request.
+      if (!rec && preset?._interestId && preset._altReason !== undefined && body.clientId) {
+        const res = await createRequestFromInterest(fireRun, data, {
+          clientId: body.clientId, interestId: preset._interestId, reason: preset._altReason,
+          draft: { ...body, assignee: owner || pick || null }, opId: preset._opId || preset._interestId,
+        });
+        if (nameless && f.clientName.trim()) await write("clients", body.clientId, { name: f.clientName.trim(), updatedAt: nowStamp() }, "update").catch(() => {});
+        toast(res.saved === "dup" ? "الطلب محفوظ من قبل" : "انحفظ الطلب — والاهتمام الأصلي مربوط فيه");
+        closeModal();
+        return;
+      }
       // Reassigning from the edit form moves the client and their other open requests too (one owner per client).
       if (rec && body.assignee !== rec.assignee && body.clientId) await assignClient(data, body.clientId, body.assignee || null, rec.id);
       if (rec && SOLD_ST.includes(rec.status) && !SOLD_ST.includes(body.status!)) {
@@ -344,7 +358,7 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
       closeModal();
       if (closeTo && reqId) openModal({ kind: "close", reqId, to: closeTo });
     } catch (e) {
-      toast(isBadPhone(e) ? e.message : isPhoneTaken(e) ? takenMsg(data, f.newPhone) : "تعذّر الحفظ، يرجى المحاولة مجدداً");
+      toast(e instanceof FollowError || isBadPhone(e) ? e.message : isPhoneTaken(e) ? takenMsg(data, f.newPhone) : "تعذّر الحفظ، يرجى المحاولة مجدداً");
     } finally {
       setBusy(false);
     }

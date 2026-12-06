@@ -449,6 +449,25 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-12-06** — **«متابعات اليوم» rebuilt as one list of follow-up actions, with the contact's result recorded on the card.** Deployed the same day on the owner's «ضبط» (he accepted merging the sections). Client spec: one screen showing who to follow up now, why, and the next step.
+  - **List** (`lib/crm/followups.ts`, `buildFollowups`; pure, tested): one card per action, built from the existing records:
+    - an open offer (opinion, or «مهتم» → book a viewing);
+    - an open interest of a client without a request;
+    - a viewing to confirm (due the day before) or to record (once it has passed);
+    - the client's call on a request, when no offer or viewing card already stands for that call.
+    Overdue first, then by date and time. The key is `<kind>:<record id>`. A task is folded into a card only through its new link (`Task.linkKind`/`linkId`), never by matching phone, client or property. An offer's opinion and a viewing's confirmation are separate cards. «تحتاج تحديد الخطوة التالية» lists requests at «تم إرسال عروض»/«تفاوض»/«عربون» and open interests with nothing coming. Scope is `workClients` (employee: own clients; manager: team or the chosen employee). Ad interests stay on their own page.
+  - **Home** (`app/[locale]/admin/page.tsx`): the sections «اتصال بعد الزيارة», «متابعات اليوم», «متابعة الاهتمامات», «مواعيد الزيارات» and «عملاء في التفاوض» became section 4 «متابعات اليوم» (cards with a type filter) and section 5 «تحتاج تحديد الخطوة التالية». Sections now: 1 new calls, 2 new requests, 3 searching, 4 follow-ups, 5 need a next step, 6 tasks (linked tasks left out). This reverses the 2026-12-01 choice to keep those sections separate (owner agreed 2026-12-06).
+  - **Results on the card** (`components/crm/FollowBoard.tsx`, `lib/crm/follow-ops.ts`):
+    - «ناسبه العقار» → date + time + confirm → viewing, the client's visit and reminder call, offer «مهتم» / interest «ممتاز».
+    - «ما ناسبه ويبي بديل» → on an offer: «غير مناسب» (all unsuitable → «جاري البحث»). On an interest whose client has an open request: recorded on that request. Otherwise: the request form, prefilled (`altRequestPreset`). Its save (`createRequestFromInterest`) creates the request with `fromInterestId`, closes the interest with `requestId`, records the property «غير مناسب» on it and moves the other open interests in.
+    - «لم يرد» → log plus next date (the wa4 task rule kept).
+    - «أجّل الشراء» → log plus the return date.
+    - «لم يعد يبحث» → reason required; cancels open requests (`closeNote`), viewings and interests; client «غير مهتم». Refused with a deposit.
+    - Viewing cards also get «أكّد الموعد», and the existing visit and result forms.
+  - **Saving:** each result is one Firestore transaction (`lib/crm/follow-run.ts`) over every record it touches, linked tasks included (closed only when the user may). Each form carries an `opId` kept in `Client.followOps` (last 30). Created ids derive from it (`fv_<op>`, `fa_<op>`; requests `fi_<client>_<interest>`), so a double click or a retry saves once. A failed save keeps the card and shows an error. The card changes only from the database snapshot.
+  - **Data:** new optional fields `Client.followOps`, `Task.linkKind`/`linkId`, `Request.fromInterestId`/`closeNote`. No rule change needed.
+  - **Tests:** `scripts/test-followups.ts` (in-memory transactions, 16 pass). A local demo page (made-up data) was used for the click tests and deleted before the deploy.
+  - Affects §5, §9.
 - **2026-12-03** — **Slogan wording: «لعقارك» instead of «إلى عقارك».** Client: fix it everywhere. `messages/ar.json` (`Site.heroTitle`, `Site.heroTitleB`), the designer agent file and the old cover template now read «نختصر عليك الطريق لعقارك». The LinkedIn company cover (now white, in Claude Design) and the company avatar were updated the same day; the LinkedIn tagline already had the new wording. Project PDFs made earlier still carry the old wording. Affects §8.
 - **2026-12-03** — **«تسجيل اهتمام» with the number of a client who has an open request.** The form for a new client refused such a number with the usual «already a client» message. Now it says «لديه طلب قائم — سجّله في العروض المرسلة» and opens «عروض أُرسلت» on that request (`InterestForm`).
 - **2026-12-03** — **«📤 تسجيل عرض مرسل» as a button in the client file.** Client couldn't find the ⋮ item (it is only on the requests page). Each open request in `ClientDrawer` now has the button beside «تم إرسال الموقع», opening «عروض أُرسلت»; shown only while the request is at «تم إرسال عروض» (client, same day).

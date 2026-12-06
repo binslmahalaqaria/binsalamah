@@ -13,20 +13,21 @@ import { useRouter } from "@/i18n/navigation";
 import { useCrm } from "@/lib/crm/store";
 import { CALL_TARGET, MISSED, PRIO, REQ_TONE, TEMPS, TO_CONTACT, lbl } from "@/lib/crm/constants";
 import {
-  activityFor, attToday, calledToday, fmtDur, goalOf, hoursOf, isActive, lateMin, members, missedStreak, mustCall, nameOf, propById, reqsOf,
+  activityFor, attToday, calledToday, fmtDur, goalOf, hoursOf, isActive, lateMin, members, missedStreak, nameOf, reqsOf,
   visibleTasks, wantLine, workClients,
 } from "@/lib/crm/logic";
 import { applyUpdate, checkIO, clearNextCall, markTasksSeen, postpone } from "@/lib/crm/actions";
 import { PostponeButton } from "@/components/crm/Postpone";
 import { fmtDist, locateForAttendance } from "@/lib/crm/geo";
-import type { Client, Proposal, Request, Task } from "@/lib/crm/types";
-import { addDays, ageDays, fmtVisit, hm, num, relDay, today, weekdayLong, ym } from "@/lib/crm/util";
+import type { Client, Request, Task } from "@/lib/crm/types";
+import { addDays, ageDays, hm, num, relDay, today, weekdayLong, ym } from "@/lib/crm/util";
 import { ContactIcons, Empty, PageHeader, PhoneTag, Pill } from "@/components/crm/ui";
 import { TaskRow } from "@/components/crm/TaskRow";
 import { toggleTodo, usePrivateTodos } from "@/components/crm/PrivateTodos";
 import { TempPill } from "@/components/crm/bits";
-import { ProposalRow, ViewingRow } from "@/components/crm/Journey";
-import { InterestList, ReqInterestList, dueInterests, dueReqInterests, isOpenInterest, offerMessage, staffMessage } from "@/components/crm/Interests";
+import { isOpenInterest } from "@/components/crm/Interests";
+import { FollowCards, NeedNextList } from "@/components/crm/FollowBoard";
+import { buildFollowups } from "@/lib/crm/followups";
 
 const tempRank = (c?: Client | null) => { const i = TEMPS.indexOf((c?.temp || "") as never); return i < 0 ? TEMPS.length : i; };
 const lastCall = (c: Client) => (c.log || []).find((l) => l.type !== "طلب من الموقع");
@@ -103,8 +104,6 @@ export default function HomeDashboard() {
   // Last day shown: today, a week, a month, or everything.
   const end = range === "day" ? t : range === "week" ? addDays(7) : range === "month" ? addDays(30) : "9999-12-31";
   const due = (c: Client) => !!c.nextCall && c.nextCall <= end;
-  // Visits: tomorrow's are confirmed today, so they stay in the day view.
-  const tomorrow = range === "day" ? addDays(1) : end;
   // 1) New customers to call: no open request yet — call due today/overdue, or a new number not tried today.
   // A client with an open interest that is due is followed up in «متابعة الاهتمامات» (or the ads page), not here
   // (client 2026-11-18). One whose interest is not due yet but whose call is still shows here (audit 2026-12-01:
@@ -128,55 +127,19 @@ export default function HomeDashboard() {
   const needAll = base.filter((c) => needsOptions(c)).sort((a, b) => String(open(a)[0].createdAt).localeCompare(String(open(b)[0].createdAt)));
   const newReqs = needAll.filter((c) => (open(c)[0].status || "جديد") === "جديد");
   const searchReqs = needAll.filter((c) => open(c)[0].status === "جاري البحث");
-  // 3) Offers waiting for the customer's answer whose follow-up is due today (or, with no date set, sent before today).
-  const reqsMine = (st: string[]) => mine.flatMap((c) => open(c).filter((r) => st.includes(r.status || "جديد")).map((r) => ({ c, r })));
-  // Offers record (proposals) still waiting on the customer; plus older requests sent before the record existed.
-  const mineIds = new Set(mine.map((c) => c.id));
-  const clientById = new Map(mine.map((c) => [c.id, c]));
-  // Offers still waiting for the client's answer, per client. No separate section any more (client 2026-12-01: «اي شيء
-  // اليوم يجي في متابعة اليوم»): a client whose call date has come shows under «متابعات اليوم» with these offers
-  // listed under the row, to record the answer there. A visit today/tomorrow keeps them under «مواعيد الزيارات».
-  const waitingOf = new Map<string, Proposal[]>();
-  for (const p of data.proposals)
-    if (clientById.has(p.clientId) && ["أُرسل", "بانتظار الرد"].includes(p.status)) waitingOf.set(p.clientId, [...(waitingOf.get(p.clientId) || []), p]);
-  // 2b) Follow-ups due today: everyone with a request whose call date has come and who isn't already listed under
-  // offers waiting for an answer — e.g. after a viewing (client 2026-11-08: a call set for today after a visit was
-  // in no section, because «أرسلنا خيارات» was only ever shown as offers waiting).
-  // Client 2026-11-08: a call date that has come always shows here, whatever the request's stage (negotiation and
-  // booked viewings keep their own sections).
-  // (`follow` itself is worked out below, once the other sections are known, so nobody shows twice.)
-  // 4) Viewings today, overdue (result to record) and tomorrow (to confirm); plus visits booked before the record existed.
-  const soon = (at: string | null | undefined) => !!at && at.slice(0, 10) <= tomorrow;
-  const allViews = data.viewings.filter((v) => mineIds.has(v.clientId) && ["مجدولة", "مؤجلة"].includes(v.status));
-  // Today and tomorrow: confirm the appointment. Once the visit day has passed it moves to «اتصال بعد الزيارة».
-  const views = allViews.filter((v) => soon(v.at) && v.at.slice(0, 10) >= t);
-  const afterViews = allViews.filter((v) => v.at.slice(0, 10) < t);
-  const legacy = mine.filter((c) => soon(c.visitAt) && !allViews.some((v) => v.clientId === c.id)).sort((a, b) => a.visitAt!.localeCompare(b.visitAt!));
-  const viewings = legacy.filter((c) => c.visitAt!.slice(0, 10) >= t);
-  const afterLegacy = legacy.filter((c) => c.visitAt!.slice(0, 10) < t);
-  // 5) Negotiation / deposit: follow-up due today.
-  const neg = reqsMine(negSt).filter((x) => due(x.c));
-  // 6) Tasks due today or overdue (plus new undated ones until seen); overdue first, by priority within.
+  // «متابعات اليوم» (client spec 2026-12-06): every follow-up action due — offers waiting for his opinion, interests,
+  // viewings to confirm or to record, the call on a request (negotiation included) — one card per action
+  // (lib/crm/followups.ts). It replaces the earlier separate sections (after the visit, interests, visits, negotiation,
+  // follow-ups), so nothing shows twice. Active requests/interests with nothing coming are listed apart.
+  const board = buildFollowups(data, { today: t, until: end });
+  // Tasks due today or overdue (plus new undated ones until seen); overdue first, by priority within. A task linked to
+  // a follow-up action shows on that card instead.
   const prioRank = (x: Task) => -PRIO.indexOf((x.priority || "عادية") as never);
-  const tasks = visibleTasks(data).filter((x) => !x.done && (x.due ? x.due <= end : x.seen === false))
+  const tasks = visibleTasks(data).filter((x) => !x.done && !board.foldedTasks.has(x.id) && (x.due ? x.due <= end : x.seen === false))
     .sort((a, b) => Number(!!b.due && b.due < t) - Number(!!a.due && a.due < t) || prioRank(a) - prioRank(b) || String(a.due || "").localeCompare(String(b.due || "")));
   const privDue = mineOnly ? priv.filter((x) => !x.done && x.due && x.due <= end).sort((a, b) => ((a.due || "") + (a.time || "")).localeCompare((b.due || "") + (b.time || ""))) : [];
   const overdueTasks = tasks.filter((x) => x.due && x.due < t).length + privDue.filter((x) => x.due && x.due < t).length;
 
-  // Ad interests are followed up only in «اهتمامات الإعلان» (client 2026-11-15), not on the home call list.
-  const interests = dueInterests(data, true, "site", end);
-  const reqInterests = dueReqInterests(data, end); // interests on a request whose check-back date has come
-  const interestCount = new Set([...interests.map(({ c }) => c.id), ...reqInterests.map((p) => p.clientId)]).size;
-
-  // «متابعات اليوم»: every client with a request whose call date has come, offers waiting or not (client 2026-12-01).
-  // Still elsewhere: a visit that has passed → «اتصال بعد الزيارة»; an interest on the request that is due →
-  // «متابعة الاهتمامات». «الكل» also lists clients with offers waiting and no call date.
-  const elsewhere = new Set([...afterViews.map((v) => v.clientId), ...reqInterests.map((p) => p.clientId)]);
-  // An offer waiting with no call date on the client counts as due 3 days after it was sent (audit 2026-12-01: 14
-  // clients had offers waiting and no date, so they never showed).
-  const back3 = (d: string) => (d.startsWith("9999") ? d : new Date(Date.parse(d + "T12:00:00Z") - 3 * 864e5).toISOString().slice(0, 10));
-  const staleOffer = (c: Client) => !c.nextCall && (waitingOf.get(c.id) || []).some((p) => p.sentAt.slice(0, 10) <= back3(end));
-  const follow = base.filter((c) => (due(c) || staleOffer(c) || (range === "all" && waitingOf.has(c.id))) && !elsewhere.has(c.id)).sort(byPrio);
 
   /* ---- attendance (checks the office location first when that rule is on) ---- */
   async function doCheck(kind: "in" | "out") {
@@ -229,67 +192,19 @@ export default function HomeDashboard() {
     }
   }
 
-  // «Call him about what?» — the reason for the call, worked out from where this customer's request stands.
-  const callReason = (c: Client, r: Request) => {
-    const tm = addDays(1);
-    const va = c.visitAt ? c.visitAt.slice(0, 10) : "";
-    const vp = c.visitProperty ? " (" + c.visitProperty + ")" : "";
-    let why = "";
-    if (va && va < t) why = "الاتصال بعد الزيارة وتسجيل انطباعه" + vp;
-    else if (va === tm) why = "تأكيد زيارة الغد" + vp;
-    else if (va === t) why = "زيارة اليوم" + vp;
-    else if (data.proposals.some((p) => p.clientId === c.id && p.requestId === r.id && ["أُرسل", "بانتظار الرد"].includes(p.status))) why = "متابعة رأيه في العروض المرسلة";
-    else {
-      const st = r.status || "جديد";
-      why = st === "جديد" ? "أول تواصل بعد تسجيل الطلب" : st === "جاري البحث" ? "متابعة البحث عن عقار مناسب" : st === "أرسلنا خيارات" ? "متابعة رأيه في الخيارات المرسلة" : st === "تفاوض" ? "متابعة التفاوض" : st === "عربون" ? "متابعة إجراءات العربون" : "متابعة الطلب";
-    }
-    // The topic of the last call: the employee's own note (what was discussed), else the kind of update.
-    const lastCall = (c.log || []).find((l) => l.text && String(l.text).trim());
-    const last = (c.log || [])[0];
-    const lastTxt = lastCall ? String(lastCall.text).trim().slice(0, 160) : last ? lbl(last.type) : "";
-    return { why, lastTxt };
-  };
-
-  // «متابعات اليوم» (client 2026-11-18): WhatsApp opens with a message that fits the call reason above, ready to send.
-  const followMessage = (c: Client, r: Request) => {
-    const tm = addDays(1);
-    const va = c.visitAt ? c.visitAt.slice(0, 10) : "";
-    const vt = (propById(data, c.visitProperty)?.title || c.visitProperty || "العقار");
-    const sentNow = data.proposals.filter((p) => p.clientId === c.id && p.requestId === r.id && ["أُرسل", "بانتظار الرد"].includes(p.status));
-    if (va && va < t) return staffMessage(data, c, "حبيت أتابع معك بعد زيارتك لـ" + vt + "، وودنا نعرف انطباعك عنه: هل ناسبك ونكمل معك؟ أو حاب نشوف لك عقار آخر؟");
-    if (va === tm) return staffMessage(data, c, "حبيت أأكد معك موعد زيارة " + vt + " بكرة (" + fmtVisit(c.visitAt) + "). نتشرف فيك، وإذا تحتاج تغيّر الموعد بلغنا.");
-    if (va === t) return staffMessage(data, c, "نذكّرك بموعد زيارة " + vt + " اليوم (" + fmtVisit(c.visitAt) + "). نتشرف فيك، وإذا تحتاج تغيّر الموعد بلغنا.");
-    if (sentNow.length) return offerMessage(data, c, sentNow.map((p) => propById(data, p.propertyId)?.title || p.propertyTitle || "العقار"));
-    const st = r.status || "جديد";
-    if (st === "أرسلنا خيارات") return offerMessage(data, c, (r.sent || []).map((id) => propById(data, id)?.title).filter(Boolean) as string[]);
-    return staffMessage(data, c,
-      st === "جديد" ? "استلمنا طلبك العقاري، وحبيت أتواصل معك عشان نفهم احتياجك بالتفصيل ونرشّح لك الأنسب. متى يناسبك نتكلم؟"
-      : st === "جاري البحث" ? "حبيت أطمّنك إننا مستمرين في البحث لك عن عقار يناسب طلبك، وبنرسل لك أول ما يتوفر الأنسب. ودك تضيف أو تعدّل شي في طلبك؟"
-      : st === "تفاوض" ? "حبيت أتابع معك بخصوص التفاوض على العقار، وش آخر المستجدات عندك؟"
-      : st === "عربون" ? "حبيت أتابع معك إجراءات العربون، وإذا تحتاج أي شي حنا حاضرين."
-      : "حبيت أتابع معك بخصوص طلبك العقاري، وش آخر المستجدات عندك؟");
-  };
-
-  // `noPostpone`: new / searching requests are a work queue, not a dated follow-up, so no «⏰ تأجيل» there.
-  // `waText`: the WhatsApp button opens with this message ready (e.g. the sent-offer follow-up).
-  const reqRow = ({ c, r }: { c: Client; r: Request }, action: ReactNode, withWhy = false, noPostpone = false, waText?: string) => (
+  // New / searching requests: a work queue, not a dated follow-up, so no «⏰ تأجيل» here.
+  const reqRow = ({ c, r }: { c: Client; r: Request }, action: ReactNode) => (
     <div key={r.id} className="crm-row grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 cursor-pointer" onClick={() => openClient(c.id, r.id)}>
         <div className="flex flex-wrap items-center gap-1.5"><b className="font-heading">{c.name}</b><PhoneTag phone={c.phone} name={c.name} /><TempPill t={c.temp} /><Pill tone={REQ_TONE[r.status || "جديد"]}>{lbl(r.status || "جديد")}</Pill></div>
         <div className="truncate text-[13px] text-[var(--crm-ink-2)]">{wantLine(data, c)}</div>
-        {withWhy && (() => { const x = callReason(c, r); return (
-          <>
-            <div className="mt-0.5 text-[13px]"><b className="text-[var(--crm-ink)]">📞 اتصل بخصوص:</b> {x.why}</div>
-            {x.lastTxt ? <div className="text-[13px] text-[var(--crm-ink-2)]"><b>📝 موضوع آخر اتصال:</b> {x.lastTxt}</div> : null}
-          </>
-        ); })()}
         <div className="text-xs text-[var(--crm-ink-3)]">
           {r.sent?.length ? "أُرسل له " + r.sent.length + " عرض · " : ""}آخر تحديث {ageDays(r.updatedAt)}
           {c.nextCall && <> · المتابعة: <span className={c.nextCall < t ? "font-semibold text-[var(--crm-danger)]" : c.nextCall === t ? "font-semibold" : ""}>{relDay(c.nextCall)}</span></>}
           {team && r.assignee ? " · " + nameOf(data, r.assignee) : ""}
         </div>
       </div>
-      <div className="flex items-center gap-1.5"><ContactIcons phone={c.phone} text={waText} />{action}{!noPostpone && <PostponeButton noNone={mustCall(data, c.id)} onPick={(day) => (day ? postpone(data, c.id, day) : clearNextCall(data, c))} />}</div>
+      <div className="flex items-center gap-1.5"><ContactIcons phone={c.phone} />{action}</div>
     </div>
   );
 
@@ -348,9 +263,8 @@ export default function HomeDashboard() {
       {/* Today at a glance (client 2026-11-15): one chip per section with work in it; a tap opens that section. */}
       {(() => {
         const secs: [number, string, number][] = [
-          [1, "مكالمات جديدة", newCalls.length], [2, "بعد الزيارة", afterViews.length + afterLegacy.length], [3, "طلبات جديدة", newReqs.length],
-          [4, "جاري البحث", searchReqs.length], [5, "متابعات اليوم", follow.length], [6, "اهتمامات", interestCount],
-          [7, "زيارات", views.length + viewings.length], [8, "تفاوض", neg.length], [9, "مهام", tasks.length + privDue.length],
+          [1, "مكالمات جديدة", newCalls.length], [2, "طلبات جديدة", newReqs.length], [3, "جاري البحث", searchReqs.length],
+          [4, "متابعات", board.items.length], [5, "تحتاج خطوة", board.needNext.length], [6, "مهام", tasks.length + privDue.length],
         ];
         const busy = secs.filter(([, , c]) => c > 0);
         return (
@@ -400,88 +314,29 @@ export default function HomeDashboard() {
         })}
       </Section>
 
-      <Section n={2} title="اتصال بعد الزيارة" count={afterViews.length + afterLegacy.length} hint="زار العقار — اتصل عليه وسجّل انطباعه: مناسب نكمل معه، غير مناسب يعود إلى «جاري البحث»">
-        {afterViews.map((v) => <ViewingRow key={v.id} v={v} />)}
-        {afterLegacy.map((c) => {
-          const p = propById(data, c.visitProperty);
-          return (
-            <div key={c.id} className="crm-row late grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0 cursor-pointer" onClick={() => openClient(c.id)}>
-                <b className="font-heading">{c.name}</b> <PhoneTag phone={c.phone} name={c.name} />
-                <div className="text-xs text-[var(--crm-ink-3)]">زار {fmtVisit(c.visitAt)}{p ? " · " + p.title : ""}{team && c.assignee ? " · " + nameOf(data, c.assignee) : ""}</div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <ContactIcons phone={c.phone} />
-                <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, type: "زار العقار", propertyId: c.visitProperty || undefined })}>سجّل الانطباع</button>
-              </div>
-            </div>
-          );
-        })}
-      </Section>
-
-      <Section n={3} title="طلبات جديدة" count={newReqs.length} hint="ابحث لها عن عقار مناسب وأرسل الخيارات للعميل — الأقدم أولاً">
+      <Section n={2} title="طلبات جديدة" count={newReqs.length} hint="ابحث لها عن عقار مناسب وأرسل الخيارات للعميل — الأقدم أولاً">
         {newReqs.map((c) => {
           const r = open(c)[0];
-          return reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "reqMatches", reqId: r.id })}>العقارات المناسبة</button>, false, true);
+          return reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "reqMatches", reqId: r.id })}>العقارات المناسبة</button>);
         })}
       </Section>
 
-      <Section n={4} title="جاري البحث" count={searchReqs.length} hint="عروضهم السابقة ما ناسبت — دوّر لهم عقار أدق حسب رأيهم">
+      <Section n={3} title="جاري البحث" count={searchReqs.length} hint="عروضهم السابقة ما ناسبت — دوّر لهم عقار أدق حسب رأيهم">
         {searchReqs.map((c) => {
           const r = open(c)[0];
-          return reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "reqMatches", reqId: r.id })}>العقارات المناسبة</button>, false, true);
+          return reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "reqMatches", reqId: r.id })}>العقارات المناسبة</button>);
         })}
       </Section>
 
-      <Section n={5} title={range === "day" ? "متابعات اليوم" : "المتابعات"} count={follow.length} hint="كل عميل حان موعد متابعته — ومعه العروض اللي تنتظر رأيه، سجّلها هنا">
-        {follow.map((c) => {
-          const r = open(c)[0], w = waitingOf.get(c.id) || [];
-          return (
-            // A clear line between clients (client 2026-12-01), so each client's offers stay with them.
-            <div key={c.id} className="border-b-[3px] border-[var(--crm-ink-3)] last:border-b-0">
-              {reqRow({ c, r }, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, reqId: r.id })}>تسجيل المتابعة</button>, true, false, followMessage(c, r))}
-              {/* Offers still waiting for this client's answer: record مهتم / غير مناسب / visit right here. */}
-              {w.length > 0 && (
-                <div className="border-b border-[var(--crm-line)] bg-[var(--crm-surface-2)] ps-4">
-                  <div className="px-3.5 pt-2 text-[12.5px] font-semibold text-[var(--crm-ink-2)]">عروض بانتظار رأيه ({w.length})</div>
-                  {w.map((p) => <ProposalRow key={p.id} p={p} showClient={false} />)}
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <Section n={4} title={range === "day" ? "متابعات اليوم" : "المتابعات"} count={board.items.length} hint="المتأخر أولاً ثم حسب الموعد — سجّل نتيجة التواصل من البطاقة نفسها">
+        <FollowCards items={board.items} />
       </Section>
 
-      <Section n={6} title="متابعة الاهتمامات" count={interestCount} hint="عملاء استفسروا عن عقار معيّن وحان موعد الرجوع لهم">
-        <InterestList items={interests} />
-        <ReqInterestList items={reqInterests} />
+      <Section n={5} title="تحتاج تحديد الخطوة التالية" count={board.needNext.length} hint="طلبات واهتمامات نشطة ما لها موعد ولا خطوة قادمة">
+        <NeedNextList list={board.needNext} />
       </Section>
 
-      <Section n={7} title="مواعيد الزيارات" count={views.length + viewings.length} hint="زيارات اليوم وغداً — أكّد الموعد مع العميل">
-        {views.map((v) => <ViewingRow key={v.id} v={v} />)}
-        {viewings.map((c) => {
-          const past = c.visitAt!.slice(0, 10) < t, p = propById(data, c.visitProperty);
-          return (
-            <div key={c.id} className={"crm-row grid-cols-[minmax(0,1fr)_auto] " + (past ? "late" : "")}>
-              <div className="min-w-0 cursor-pointer" onClick={() => openClient(c.id)}>
-                <div className="flex flex-wrap items-center gap-1.5"><b className="font-heading">{c.name}</b><PhoneTag phone={c.phone} name={c.name} />
-                  {past ? <Pill tone="hot">فات موعدها — سجّل النتيجة</Pill> : c.visitConfirmed ? <Pill tone="ok">مؤكدة</Pill> : <Pill tone="warm">بحاجة إلى تأكيد</Pill>}</div>
-                <div className="text-xs text-[var(--crm-ink-3)]">{fmtVisit(c.visitAt)}{p ? " · " + p.title : ""}{team && c.assignee ? " · " + nameOf(data, c.assignee) : ""}</div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <ContactIcons phone={c.phone} />
-                {past && <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: c.id, type: "زار العقار", propertyId: c.visitProperty || undefined })}>تسجيل النتيجة</button>}
-              </div>
-            </div>
-          );
-        })}
-      </Section>
-
-      <Section n={8} title="عملاء في التفاوض" count={neg.length} hint="جادون حان موعد متابعتهم">
-        {neg.map((x) => reqRow(x, <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "update", clientId: x.c.id, reqId: x.r.id })}>تحديث</button>))}
-      </Section>
-
-      <Section n={9} title={"المهام" + (overdueTasks ? " — " + overdueTasks + " متأخرة" : "")} count={tasks.length + privDue.length} hint="المتأخرة أولاً ثم مهام اليوم">
+      <Section n={6} title={"المهام" + (overdueTasks ? " — " + overdueTasks + " متأخرة" : "")} count={tasks.length + privDue.length} hint="المتأخرة أولاً ثم مهام اليوم">
         {tasks.map((x) => <TaskRow key={x.id} t={x} />)}
         {privDue.map((x) => (
           <div key={x.id} className="flex items-start gap-2.5 border-b border-[var(--crm-line)] px-3.5 py-2.5 last:border-0">
