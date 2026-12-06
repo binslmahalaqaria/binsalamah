@@ -449,6 +449,8 @@ Update this table the moment a new secret, API key, or config value is introduce
 ## Update Log
 
 > Newest entry always on top. Format: Date — what changed — why — affected sections.
+- **2026-12-06** — **«📤 تسجيل عرض مرسل» in the client file on every open request.** Client: «من وين اسجل عرض مرسل». The button (`ClientDrawer`) showed only at «تم إرسال عروض»; it now shows on any open request. Saving with nothing picked still moves the stage only from «جديد»/«جاري البحث» (`OffersSentModal`). Affects §9.
+- **2026-12-06** — **Record and property numbers in every search; numbering can't reuse a number.** Client: «ترقيم الطلبات و العقارات خله دقيق وفي البحث يظهر». New `refQuery` (`lib/crm/util.ts`): «ط-12» = request 12, «#12» = property 12, a bare «12» = either (up to 4 digits, Arabic digits too). العملاء: a request number shows that request's client, whatever the filters. «عقارات أرسلناها»: exact match by property or request number («#14» used to match #140 too). الاهتمامات: exact property number. الطلبات and العقارات already searched by number. `assignPropRefs`/`assignRequestRefs` now give the next number above both the counter and every number in use. Deployed e19bab1. Not checked live (not signed in). Affects §9.
 - **2026-12-06** — **«متابعات اليوم» rebuilt as one list of follow-up actions, with the contact's result recorded on the card.** Deployed the same day on the owner's «ضبط» (he accepted merging the sections). Client spec: one screen showing who to follow up now, why, and the next step.
   - **List** (`lib/crm/followups.ts`, `buildFollowups`; pure, tested): one card per action, built from the existing records:
     - an open offer (opinion, or «مهتم» → book a viewing);
