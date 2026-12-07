@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { visibleClients, propMsg, nameOf } from "@/lib/crm/logic";
-import { intl } from "@/lib/crm/util";
+import { intl, nowStamp } from "@/lib/crm/util";
+import { askFollow } from "@/lib/crm/auto-follow";
 import { waApi, type WaSource } from "@/lib/crm/wa";
 import { trackedUrl } from "@/lib/crm/track";
 import { clientForNumber, recordWaSend } from "@/lib/crm/actions";
@@ -115,7 +116,10 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           }
           ok = true;
           // Recorded on the client: an offer on his open request, or an interest when he has none (client 2026-12-02).
-          if (cl) { try { await recordWaSend(data, cl, p, kinds, reqId); } catch { /* the message went out; only the record failed */ } }
+          if (cl) {
+            const from = nowStamp();
+            try { await recordWaSend(data, cl, p, kinds, reqId); askFollow(cl.id, from); } catch { /* the message went out; only the record failed */ }
+          }
         } catch { /* reported below */ }
       }
       results.push({ name: w.name, ok, why: ok && again.length ? "أُعيد إرسال: " + again.map((k) => KIND_AR[k]).join(" + ") + " (كان مرسل له قبل)" : undefined });

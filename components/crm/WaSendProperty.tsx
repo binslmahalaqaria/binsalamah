@@ -10,6 +10,8 @@ import { useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { matchesForReq, propMsg, propPrice, reqsOf } from "@/lib/crm/logic";
 import { clientForNumber, recordWaSend } from "@/lib/crm/actions";
+import { nowStamp } from "@/lib/crm/util";
+import { askFollow } from "@/lib/crm/auto-follow";
 import { okToResend } from "./SentBadge";
 import { trackedUrl, trackMessage } from "@/lib/crm/track";
 import type { Client, Property } from "@/lib/crm/types";
@@ -86,7 +88,10 @@ export function WaSendProperty({ client, phone, onClose, send }: {
       // unknown number is saved as a client first.
       const kinds = [sendMsg && "msg", sendDrive && "drive", sendPdf && "pdf"].filter(Boolean) as ("msg" | "drive" | "pdf")[];
       const cl = client || (phone ? await clientForNumber(data, "+" + phone).catch(() => null) : null);
-      if (cl) await recordWaSend(data, cl, pick, kinds, req?.id).catch(() => {});
+      if (cl) {
+        const from = nowStamp();
+        await recordWaSend(data, cl, pick, kinds, req?.id).then(() => askFollow(cl.id, from)).catch(() => {});
+      }
       toast("أُرسل العقار للعميل" + (req ? " وسُجّل في طلبه — حدّد موعد الزيارة" : ""));
       onClose();
       // The next step after sending the property is the visit: open the booking straight away.

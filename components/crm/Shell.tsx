@@ -27,6 +27,7 @@ import { Assistant } from "./Assistant";
 import { WaAlert } from "./WaAlert";
 import { WebLeadDispatcher } from "./WebLeadDispatcher";
 import { AutoFollowDispatcher } from "./AutoFollowDispatcher";
+import { FollowAsk } from "./FollowAsk";
 import { dueInterestClients } from "./Interests";
 
 interface NavItem {
@@ -276,6 +277,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
           {pathname !== "/admin/whatsapp" && <WaAlert />}
           <WebLeadDispatcher />
           <AutoFollowDispatcher />
+          <FollowAsk />
           {children}
         </div>
       </div>

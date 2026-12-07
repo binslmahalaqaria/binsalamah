@@ -5,7 +5,7 @@
  * number (or the chosen company number). Runs in staff browsers (like escalation): each offer is claimed in a
  * transaction first, so two open sessions never send it twice.
  */
-import { collection, doc, getDocs, query, runTransaction, updateDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, runTransaction, updateDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { nameOf, propById, type CrmData } from "./logic";
 import { addDays, nowStamp } from "./util";
@@ -121,6 +121,30 @@ export async function skipNewFollows(clientId: string, from: string, by: string 
     if (!list.some((i) => !i.autoFollowAt && String(i.at || "") >= from)) return;
     tx.update(ref, { interests: list.map((i) => (!i.autoFollowAt && String(i.at || "") >= from ? { ...i, autoFollowAt: nowStamp(), autoFollowSkip: true } : i)) });
   });
+}
+
+/**
+ * Right after a property is sent from anywhere (client 2026-12-06: «اول ماترسل يجيني خيار اوقف الارسال او اخليه»):
+ * the send code calls `askFollow`, and `FollowAsk` (in the CRM shell) asks «خلها / أوقفها» for what is now waiting.
+ */
+export const FOLLOW_ASK = "crm-follow-ask";
+export function askFollow(clientId: string | null | undefined, from: string) {
+  if (clientId && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOLLOW_ASK, { detail: { clientId, from } }));
+}
+
+/** Titles of this client's offers and interests recorded since `from` that will get the automatic message. */
+export async function newFollowTitles(d: CrmData, clientId: string, from: string): Promise<string[]> {
+  const out: string[] = [];
+  const title = (pid: string | null | undefined, t: string | null | undefined) => propById(d, pid || null)?.title || t || "العقار";
+  const snap = await getDocs(query(collection(db, "proposals"), where("clientId", "==", clientId)));
+  for (const s of snap.docs) {
+    const p = s.data() as Proposal;
+    if (!p.autoFollowAt && ["أُرسل", "بانتظار الرد"].includes(p.status) && String(p.sentAt || "") >= from) out.push(title(p.propertyId, p.propertyTitle));
+  }
+  const c = await getDoc(doc(db, "clients", clientId));
+  for (const i of ((c.data()?.interests || []) as Interest[]))
+    if (!i.autoFollowAt && i.status === "متابعة" && !i.origin && !i.requestId && String(i.at || "") >= from) out.push(title(i.propertyId, i.propertyTitle));
+  return Array.from(new Set(out));
 }
 
 /**

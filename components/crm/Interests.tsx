@@ -13,7 +13,7 @@ import type { Client, Interest, Proposal } from "@/lib/crm/types";
 import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, phoneProblem, relDay, splitList, today } from "@/lib/crm/util";
 import { ConfirmButton, ContactIcons, Field, Kebab, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
 import { AutoFollowTag, NoFollowCheck } from "./AutoFollowTag";
-import { skipNewFollows } from "@/lib/crm/auto-follow";
+import { askFollow, skipNewFollows } from "@/lib/crm/auto-follow";
 import { TempPill } from "./bits";
 import { DupHint, dupMsg, findDup, takenMsg } from "./forms";
 import { PostponeButton } from "./Postpone";
@@ -308,6 +308,7 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
       const from = nowStamp();
       await addInterests(data, who, items, followUp);
       if (noFollow) await skipNewFollows(id, from, data.uid);
+      else askFollow(id, from);
       toast((items.length > 1 ? "سُجّلت " + items.length + " اهتمامات" : "سُجّل الاهتمام") + " — المتابعة " + relDay(followUp));
       closeModal();
     } catch (e) {

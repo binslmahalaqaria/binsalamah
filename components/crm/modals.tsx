@@ -14,7 +14,7 @@ import {
 } from "@/lib/crm/actions";
 import type { Client, CustomGoal, HrFile, Property } from "@/lib/crm/types";
 import { NoFollowCheck } from "./AutoFollowTag";
-import { skipNewFollows } from "@/lib/crm/auto-follow";
+import { askFollow, skipNewFollows } from "@/lib/crm/auto-follow";
 import { addDays, fmtVisit, localDay, monthName, money, moneyFull, nowStamp, num, relDay, today, waLink } from "@/lib/crm/util";
 import { ConfirmButton, Field, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
 import { DemandChips } from "./bits";
@@ -162,6 +162,7 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
         ], nx || addDays(3), { log: false });
       }
       if (noFollow && followable) await skipNewFollows(clientId, from, data.uid);
+      else if (followable) askFollow(clientId, from);
     } catch {
       toast("سُجّل التحديث، لكن تعذّر حفظ العقارات — جرّب مرة ثانية");
     }
@@ -520,6 +521,7 @@ function OffersSentModal({ reqId }: { reqId: string }) {
               await applyUpdate(data, r.clientId, "تم إرسال التفاصيل", c?.noCall ? null : addDays(3), "أُرسل «" + typed.map((x) => x.title.trim()).join("»، «") + "»", null, { call: false, reqId: r.id });
             } else if (!pick.length && ["جديد", "جاري البحث"].includes(r.status || "جديد")) await setReqStage(r.id, "أرسلنا خيارات", data);
             if (noFollow && r.clientId) await skipNewFollows(r.clientId, from, data.uid);
+            else askFollow(r.clientId, from);
             const n = pick.length + typed.length;
             toast(["جديد", "جاري البحث"].includes(r.status || "جديد") ? "انتقل الطلب إلى: تم إرسال عروض" + (n ? " (" + n + " عرض)" : "") : n ? "سُجّل " + n + " عرض مرسل" : "ما اخترت عقار");
             closeModal();
