@@ -28,7 +28,9 @@ type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: stri
 /** `sentAt`: when the offer was sent / the interest recorded. Before the feature was switched on nothing is sent, so no button. */
 /** `part`: "pill" = only the sent/skipped tag (beside the title), "button" = only «لا ترسل له», on its own line above
  *  the row's actions (client 2026-11-30). Omitted = both. */
-export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean; sentAt: string; part?: "pill" | "button" }) {
+/** `why`: when the row is still open but no message will go, the reason, shown in place of the button (client
+ *  2026-12-07: «ليش… مافيه الخيار لبعض العملاء»). */
+export function AutoFollowTag({ target, at, skip, waiting, sentAt, part, why }: { target: Target; at?: string | null; skip?: boolean | null; waiting: boolean; sentAt: string; part?: "pill" | "button"; why?: string | null }) {
   const { data, settings, toast } = useCrm();
   const [busy, setBusy] = useState(false);
   const run = async (undo: boolean) => {
@@ -50,7 +52,11 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { tar
     );
   if (at) return <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(at.slice(0, 10))}</Pill>;
   const since = settings.autoFollow?.since;
-  if (!waiting || !settings.autoFollow?.on || !since || sentAt < since) return null;
+  if (!settings.autoFollow?.on || !since) return null;
+  if (!waiting || sentAt < since) {
+    const reason = why || (waiting ? "انرسل قبل تفعيل الرسالة التلقائية" : null);
+    return reason && part !== "pill" ? <span className="text-[12px] text-[var(--crm-ink-3)]">ما تنرسل له رسالة العقار: {reason}</span> : null;
+  }
   return (
     <button type="button" disabled={busy} className="crm-btn sm"
       onClick={(e) => { e.stopPropagation(); run(false); }}>

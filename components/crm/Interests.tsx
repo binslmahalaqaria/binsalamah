@@ -152,6 +152,8 @@ export function InterestRow({ c, x, showClient = true }: InterestItem & { showCl
   const followProps = {
     target: { kind: "interest" as const, clientId: c.id, id: x.id }, at: x.autoFollowAt, skip: x.autoFollowSkip, sentAt: x.at,
     waiting: x.status === "متابعة" && !x.origin && !x.requestId && !(x.history || []).length && !!c.phone && c.status !== "غير مهتم" && !visit,
+    // Why no message, for an interest still open (client 2026-12-07).
+    why: !open ? null : x.origin ? "عميل إعلان" : visit ? "محجوز له زيارة" : x.status !== "متابعة" || (x.history || []).length ? "سُجّلت له متابعة" : !c.phone ? "ما له رقم" : c.status === "غير مهتم" ? "العميل غير مهتم" : null,
   };
   return (
     <div className={"crm-row grid-cols-[minmax(0,1fr)_auto] " + (open && x.followUp && x.followUp < t ? "late" : "")}>
