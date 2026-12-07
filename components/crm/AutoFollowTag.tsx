@@ -35,7 +35,7 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { tar
     setBusy(true);
     try {
       await skipFollow(target, data.uid, undo);
-      toast(undo ? "رجعت المتابعة التلقائية لهذا العرض" : "تمام، ما راح تنرسل له رسالة المتابعة");
+      toast(undo ? "رجعت رسالة العقار، بتنرسل له في موعدها" : "تمام، أُلغي إرسال رسالة العقار");
     } catch { toast("تعذّر الحفظ، حاول مرة ثانية"); }
     finally { setBusy(false); }
   };
@@ -43,9 +43,9 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { tar
   if (!at && part === "pill") return null;
   if (at && skip)
     return (
-      <button type="button" disabled={busy} title="اضغط لإرجاع المتابعة التلقائية"
-        onClick={(e) => { e.stopPropagation(); if (confirm("ترجّع المتابعة التلقائية لهذا العرض؟")) run(true); }}>
-        <Pill tone="muted">🚫 بدون متابعة تلقائية</Pill>
+      <button type="button" disabled={busy} title="اضغط لإرجاع رسالة العقار"
+        onClick={(e) => { e.stopPropagation(); if (confirm("ترجّع إرسال رسالة العقار لهذا العميل؟")) run(true); }}>
+        <Pill tone="muted">🚫 أُلغيت رسالة العقار</Pill>
       </button>
     );
   if (at) return <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(at.slice(0, 10))}</Pill>;
@@ -54,7 +54,7 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt, part }: { tar
   return (
     <button type="button" disabled={busy} className="crm-btn sm"
       onClick={(e) => { e.stopPropagation(); run(false); }}>
-      🚫 لا ترسل متابعة تلقائية
+      🚫 إلغاء إرسال رسالة العقار
     </button>
   );
 }

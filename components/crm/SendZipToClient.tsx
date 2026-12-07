@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { visibleClients, propMsg, nameOf } from "@/lib/crm/logic";
 import { intl, nowStamp } from "@/lib/crm/util";
-import { askFollow } from "@/lib/crm/auto-follow";
+import { skipNewFollows } from "@/lib/crm/auto-follow";
 import { waApi, type WaSource } from "@/lib/crm/wa";
 import { trackedUrl } from "@/lib/crm/track";
 import { clientForNumber, recordWaSend } from "@/lib/crm/actions";
@@ -28,7 +28,10 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<Who[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [done, setDone] = useState<{ name: string; ok: boolean; why?: string }[] | null>(null);
+  // `cid`/`from`: the saved client and when his send was recorded, for «إلغاء إرسال رسالة العقار».
+  const [done, setDone] = useState<{ name: string; ok: boolean; why?: string; cid?: string; from?: string }[] | null>(null);
+  const [stopped, setStopped] = useState<Record<string, boolean>>({});
+  const [stopping, setStopping] = useState<string | null>(null);
   const [opens, setOpens] = useState<WaSource[] | null | undefined>(undefined); // undefined = still checking, null = server unreachable
 
   useEffect(() => {
@@ -83,12 +86,12 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
   async function sendNow() {
     if (!recipients.length || !opens) return;
     const allKinds = ([withMsg && "msg", withDrive && p.driveLink && "drive", withPdf && p.pdfUrl && "pdf"].filter(Boolean)) as Kind[];
-    const results: { name: string; ok: boolean; why?: string }[] = [];
+    const results: { name: string; ok: boolean; why?: string; cid?: string; from?: string }[] = [];
     for (let i = 0; i < recipients.length; i++) {
       const w = recipients[i];
       setBusy("جارٍ الإرسال " + (i + 1) + " من " + recipients.length + " — " + w.name + "…");
       const phone = intl(w.phone);
-      let ok = false;
+      let ok = false, cid: string | undefined, from: string | undefined;
       // What he already received is sent again (client 2026-12-01: «اقدر ارسله حتى لو انرسل له قبل»); he was warned
       // before sending (okToResend, and the «أُرسل له سابقاً» line here) and the result says it was a re-send.
       const got = sentOf(w.id);
@@ -116,13 +119,15 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           }
           ok = true;
           // Recorded on the client: an offer on his open request, or an interest when he has none (client 2026-12-02).
+          // The «keep / stop» choice for the property message is a button on this window's result (client 2026-12-07),
+          // not the separate FollowAsk card.
           if (cl) {
-            const from = nowStamp();
-            try { await recordWaSend(data, cl, p, kinds, reqId); askFollow(cl.id, from); } catch { /* the message went out; only the record failed */ }
+            const at = nowStamp();
+            try { await recordWaSend(data, cl, p, kinds, reqId); cid = cl.id; from = at; } catch { /* the message went out; only the record failed */ }
           }
         } catch { /* reported below */ }
       }
-      results.push({ name: w.name, ok, why: ok && again.length ? "أُعيد إرسال: " + again.map((k) => KIND_AR[k]).join(" + ") + " (كان مرسل له قبل)" : undefined });
+      results.push({ name: w.name, ok, cid, from, why: ok && again.length ? "أُعيد إرسال: " + again.map((k) => KIND_AR[k]).join(" + ") + " (كان مرسل له قبل)" : undefined });
       if (i < recipients.length - 1) await sleep(2000); // a short gap between people, like a person would
     }
     setBusy(null);
@@ -143,9 +148,24 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
           <div className="grid content-start gap-2 overflow-y-auto p-3">
             <b className="text-[15px]">{done.every((x) => x.ok) ? "✓ تم الإرسال" : "انتهى الإرسال"}</b>
             {done.map((x, i) => (
-              <div key={i} className={"flex items-center justify-between gap-2 rounded-lg border p-2 " + (x.ok ? "border-[#00a884] bg-[#e7fce3]" : "border-[var(--crm-danger)] bg-[var(--crm-surface-2)]")}>
-                <b className="truncate text-[14px]">{x.name}</b>
-                <span className="text-end text-[13px]">{x.ok ? "✓ أُرسل" : "✗ تعذّر الإرسال"}{x.why && <span className="block text-[12px] text-[var(--crm-ink-3)]">{x.why}</span>}</span>
+              <div key={i} className={"grid gap-2 rounded-lg border p-2 " + (x.ok ? "border-[#00a884] bg-[#e7fce3]" : "border-[var(--crm-danger)] bg-[var(--crm-surface-2)]")}>
+                <div className="flex items-center justify-between gap-2">
+                  <b className="truncate text-[14px]">{x.name}</b>
+                  <span className="text-end text-[13px]">{x.ok ? "✓ أُرسل" : "✗ تعذّر الإرسال"}{x.why && <span className="block text-[12px] text-[var(--crm-ink-3)]">{x.why}</span>}</span>
+                </div>
+                {/* «إلغاء إرسال رسالة العقار» (client 2026-12-07): stops the automatic «انطباعك عن العقار» message for what was just sent. */}
+                {x.ok && x.cid && x.from && settings.autoFollow?.on && (stopped[x.cid]
+                  ? <span className="text-[12.5px] text-[var(--crm-ink-3)]">🚫 أُلغيت رسالة العقار، ما راح تنرسل له</span>
+                  : <button type="button" className="crm-btn sm justify-self-start" disabled={stopping === x.cid}
+                      onClick={async () => {
+                        setStopping(x.cid!);
+                        try { await skipNewFollows(x.cid!, x.from!, data.uid); setStopped((s) => ({ ...s, [x.cid!]: true })); toast("تمام، أُلغي إرسال رسالة العقار لـ" + x.name); }
+                        catch { toast("تعذّر الإلغاء، حاول مرة ثانية"); }
+                        finally { setStopping(null); }
+                      }}>
+                      🚫 إلغاء إرسال رسالة العقار
+                    </button>)}
+                {x.ok && x.cid && settings.autoFollow?.on && !stopped[x.cid] && <span className="text-[12px] text-[var(--crm-ink-3)]">بتوصله رسالة يسأله عن انطباعه {settings.autoFollow.minutes ? "بعد " + settings.autoFollow.minutes + " دقيقة" : "بعد " + (settings.autoFollow.days || 3) + " أيام"}</span>}
               </div>
             ))}
             <span className="text-[12.5px] text-[var(--crm-ink-3)]">من أُرسل له صارت عنده علامة «أُرسل» في العملاء والطلبات.</span>
