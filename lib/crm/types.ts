@@ -40,6 +40,8 @@ export interface Interest {
 
 export interface Client {
   id: string;
+  /** Department (2026-12-08): "rent" for rental clients; missing = sale (lib/crm/dept.ts). */
+  deal?: "sale" | "rent" | null;
   interests?: Interest[];
   /** What was sent to this client per property from the CRM's «إرسال للعميل»: msg = property message, drive = photos link, pdf = project file (ISO time each). */
   sentProps?: Record<string, { msg?: string; drive?: string; pdf?: string }> | null;
@@ -107,6 +109,8 @@ export interface Unit {
 
 export interface Property {
   id: string;
+  /** Department (2026-12-08): "rent" for rental stock; missing = sale (lib/crm/dept.ts). */
+  deal?: "sale" | "rent" | null;
   /** Sequential property number (#1, #2, …) given automatically, for quick look-up (client 2026-10-25). */
   ref?: number;
   title: string;
@@ -155,6 +159,8 @@ export interface Property {
 
 /** What a client wants. Requests carry their own stage through to deposit/sale. */
 export interface Demand {
+  /** Department (2026-12-08): "rent" for rental requests; missing = sale (lib/crm/dept.ts). */
+  deal?: "sale" | "rent" | null;
   purpose?: string | null;
   propTypes?: string[];
   zones?: string[];
@@ -445,6 +451,7 @@ export interface StageEvent { at: string; by: string | null; status: string; not
 /** A property sent to a customer for one of their requests (collection "proposals", trial 2026-10-22). */
 export interface Proposal {
   id: string;
+  deal?: "sale" | "rent" | null;
   requestId: string;
   clientId: string;
   /** Empty for a property that isn't in the system (client 2026-11-08); its name and details are then below. */
@@ -473,6 +480,7 @@ export interface Proposal {
 /** A property viewing (collection "viewings", trial 2026-10-22). */
 export interface Viewing {
   id: string;
+  deal?: "sale" | "rent" | null;
   requestId: string | null;
   clientId: string;
   propertyId: string | null;

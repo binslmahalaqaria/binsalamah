@@ -114,8 +114,8 @@
   },
   "StaffRole": {
     "admin": "المالك",
-    "manager": "مدير مبيعات",
-    "sales": "موظف مبيعات"
+    "manager": "مدير قسم",
+    "sales": "موظف"
   },
   "LeadSource": {
     "website_interest": "الموقع",

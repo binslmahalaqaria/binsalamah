@@ -13,6 +13,7 @@ import readExcelFile from "read-excel-file/browser";
 import writeExcelFile from "write-excel-file/browser";
 import { db } from "@/lib/firebase";
 import { claimPhone } from "@/lib/crm/actions";
+import { withDeal } from "@/lib/crm/dept";
 import { useCrm } from "@/lib/crm/store";
 import { TO_CONTACT } from "@/lib/crm/constants";
 import { members, nameOf } from "@/lib/crm/logic";
@@ -161,13 +162,13 @@ export function ContactImport({ onClose }: { onClose: () => void }) {
           else if (assign !== "none") who = assign;
           const ref = doc(collection(db, "clients"));
           claimPhone(batch, r.phone, ref.id);
-          batch.set(ref, {
+          batch.set(ref, withDeal({
             // Number only (client's choice): the employee records the name and request when they call.
             name: r.phone, phone: r.phone, source: source || null, status: TO_CONTACT, temp: null,
             assignee: who, assignedAt: who ? nowStamp() : null, assignedBy: who ? data.uid : null, unseen: !!who && who !== data.uid,
             nextCall: null, visitAt: null, visitProperty: null, visitConfirmed: false, notes: null,
             log: [], createdAt: nowStamp(), updatedAt: nowStamp(),
-          });
+          }));
         }
         await batch.commit();
       }

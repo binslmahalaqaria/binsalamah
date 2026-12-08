@@ -43,6 +43,11 @@ export async function setStaffRole(
   await updateDoc(doc(db, COLLECTION, id), { role });
 }
 
+/** Sets a staff member's department: "sale", "rent" or "both" (2026-12-08; the owner always sees both). */
+export async function setStaffDept(id: string, dept: "sale" | "rent" | "both"): Promise<void> {
+  await updateDoc(doc(db, COLLECTION, id), { dept });
+}
+
 /**
  * Creates a staff member's login (Firebase Auth) and their `staff` doc from
  * the owner's browser — no service-account key needed. The client SDK signs in
@@ -57,6 +62,7 @@ export async function createStaffAccount(input: {
   email: string;
   password: string;
   role: StaffRole;
+  dept?: "sale" | "rent" | "both";
 }): Promise<{ uid: string }> {
   const side = getApps().find((a) => a.name === "staff-create") || initializeApp(app.options, "staff-create");
   const sideAuth = getAuth(side);
@@ -96,6 +102,7 @@ export async function createStaffAccount(input: {
     name: input.name,
     email: input.email,
     role: input.role,
+    dept: input.dept || "sale",
     active: true,
     created_at: serverTimestamp(),
   });

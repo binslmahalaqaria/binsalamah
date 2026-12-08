@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { doc, collection, setDoc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { claimPhone } from "@/lib/crm/actions";
+import { withDeal } from "@/lib/crm/dept";
 import { TO_CONTACT } from "@/lib/crm/constants";
 import { useCrm } from "@/lib/crm/store";
 import { assertWritable } from "@/lib/crm/preview";
@@ -71,13 +72,13 @@ export function WaImport({ sources, onClose }: { sources: WaSource[]; onClose: (
           const d = new Date(c.ts);
           const ref = doc(collection(db, "clients"));
           claimPhone(batch, localPhone(c.phone), ref.id);
-          batch.set(ref, {
+          batch.set(ref, withDeal({
             name: c.name || localPhone(c.phone), phone: localPhone(c.phone), source,
             assignee: who, assignedAt: who ? nowStamp() : null, assignedBy: who ? data.uid : null, unseen: !!who && who !== data.uid,
             temp: null, status: TO_CONTACT, nextCall: call === "today" ? today() : null, visitAt: null, visitProperty: null, visitConfirmed: false,
             notes: c.last ? "آخر رسالة على واتساب (" + d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear() + "): " + c.last.slice(0, 500) : null,
             log: [], createdAt: nowStamp(), updatedAt: nowStamp(),
-          });
+          }));
         }
         await batch.commit();
       }

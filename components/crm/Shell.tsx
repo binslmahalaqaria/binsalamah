@@ -42,10 +42,10 @@ interface NavItem {
 /** Screens whose content follows the manager's "عرض بيانات" choice. */
 const VIEW_PAGES = ["/admin", "/admin/requests", "/admin/interests", "/admin/ad-interests", "/admin/clients", "/admin/sales"];
 
-const ROLE_AR: Record<string, string> = { admin: "المالك", manager: "مدير مبيعات", sales: "موظف مبيعات" };
+const ROLE_AR: Record<string, string> = { admin: "المالك", manager: "مدير قسم", sales: "موظف" };
 
 export function CrmShell({ children }: { children: ReactNode }) {
-  const { data, chat, dms, me, realMe, previewAs, stopPreview, settings, setViewAs, toast, toastMsg, loaded } = useCrm();
+  const { data, chat, dms, me, realMe, previewAs, stopPreview, settings, setViewAs, dept, deptView, setDeptView, toast, toastMsg, loaded } = useCrm();
   // Writes are blocked while previewing as an employee (lib/crm/preview.ts); say so instead of failing silently.
   useEffect(() => {
     const onBlocked = () => toast("وضع المعاينة للاطلاع فقط — ارجع إلى حسابك لتنفيذ أي تعديل");
@@ -110,6 +110,8 @@ export function CrmShell({ children }: { children: ReactNode }) {
       { href: "/admin/team", k: "team", label: "الفريق" },
       // Job applications from the website (client 2026-11-24): managers only.
       ...(data.isMgr ? [{ href: "/admin/careers", k: "careers", label: "طلبات التوظيف" }] : []),
+      // Licensed marketers and developers (client 2026-12-02): accounts, property approval, commissions.
+      ...(data.isMgr ? [{ href: "/admin/partners", k: "team", label: "الشركاء" }] : []),
       ...(data.isMgr ? [{ href: "/admin/setup", k: "settings", label: "الإعدادات" }] : []),
     ]],
   ];
@@ -253,6 +255,17 @@ export function CrmShell({ children }: { children: ReactNode }) {
                 تتصفح النظام كما يراه <b>{me.name}</b> ({ROLE_AR[me.role]}) — <span className="text-white/70">للاطلاع فقط، ولا يُحفظ أي تعديل.</span>
               </span>
               <button type="button" className="crm-btn sm gold" onClick={stopPreview}>العودة إلى حسابي{realMe ? " (" + realMe.name + ")" : ""}</button>
+            </div>
+          )}
+          {dept === "both" && (
+            // Department switch (2026-12-08): the owner (and anyone set to both) works in sales, rental, or both together.
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--crm-line)] bg-[var(--crm-surface)] px-3.5 py-2 text-sm">
+              <span className="text-[var(--crm-ink-2)]">القسم:</span>
+              {([["all", "الكل"], ["sale", "البيع"], ["rent", "الإيجار"]] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setDeptView(k)}
+                  className={"crm-btn sm " + (deptView === k ? "gold" : "ghost")}>{l}</button>
+              ))}
+              {deptView === "all" && <span className="text-xs text-[var(--crm-ink-2)]">ما تضيفه الآن يُسجَّل في البيع، اختر «الإيجار» لإضافة عميل أو عقار إيجار.</span>}
             </div>
           )}
           {data.isMgr && VIEW_PAGES.includes(pathname) && (

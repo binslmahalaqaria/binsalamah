@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/lib/auth-context";
-import { listStaff, setStaffActive, setStaffName, setStaffRole, createStaffAccount, sendResetLink, deleteStaffAccount } from "@/lib/staff-client";
+import { listStaff, setStaffActive, setStaffName, setStaffRole, setStaffDept, createStaffAccount, sendResetLink, deleteStaffAccount } from "@/lib/staff-client";
 import { redistributeFrom, restoreTo } from "@/lib/crm/redistribute";
 import type { Staff, StaffRole } from "@/lib/types";
 
@@ -55,6 +55,7 @@ export default function AdminStaffPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<StaffRole>("sales");
+  const [dept, setDept] = useState<"sale" | "rent" | "both">("sale");
   const [error, setError] = useState<string | null>(null);
   const [resetMsg, setResetMsg] = useState<{ id: string; text: string } | null>(null);
   /** Two clicks: the first asks to confirm, the second emails the reset link. */
@@ -80,11 +81,12 @@ export default function AdminStaffPage() {
     }
     setSubmitting(true);
     try {
-      await createStaffAccount({ name: name.trim(), email: email.trim(), password, role });
+      await createStaffAccount({ name: name.trim(), email: email.trim(), password, role, dept: role === "admin" ? "both" : dept });
       setName("");
       setEmail("");
       setPassword("");
       setRole("sales");
+      setDept("sale");
       setShowForm(false);
       reload();
     } catch (err) {
@@ -153,6 +155,13 @@ export default function AdminStaffPage() {
             <option value="manager">{tRole("manager")}</option>
             <option value="admin">{tRole("admin")}</option>
           </select>
+          {role !== "admin" && (
+            <select className={inputClass} value={dept} onChange={(e) => setDept(e.target.value as "sale" | "rent" | "both")} aria-label="القسم">
+              <option value="sale">قسم البيع</option>
+              <option value="rent">قسم الإيجار</option>
+              <option value="both">البيع والإيجار</option>
+            </select>
+          )}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-2">
             <button
@@ -182,6 +191,7 @@ export default function AdminStaffPage() {
               <tr className="border-b border-navy/5 text-start text-xs font-medium uppercase tracking-wide text-navy/40">
                 <th className="px-5 py-3 text-start font-medium">{t("colStaff")}</th>
                 <th className="px-3 py-3 text-start font-medium">{t("colRole")}</th>
+                <th className="px-3 py-3 text-start font-medium">القسم</th>
                 <th className="px-3 py-3 text-start font-medium">{t("colStatus")}</th>
                 <th className="px-5 py-3 text-end font-medium">{t("colActions")}</th>
               </tr>
@@ -224,6 +234,25 @@ export default function AdminStaffPage() {
                       <option value="manager">{tRole("manager")}</option>
                       <option value="admin">{tRole("admin")}</option>
                     </select>
+                  </td>
+                  <td className="px-3 py-3">
+                    {s.role === "admin" ? (
+                      <span className="text-xs text-navy/50">كل الأقسام</span>
+                    ) : (
+                      <select
+                        className="rounded-lg border border-navy/15 bg-white px-2.5 py-1.5 text-sm text-navy outline-none focus:border-gold"
+                        value={s.dept || "sale"}
+                        aria-label={"قسم " + s.name}
+                        onChange={async (e) => {
+                          await setStaffDept(s.id, e.target.value as "sale" | "rent" | "both");
+                          reload();
+                        }}
+                      >
+                        <option value="sale">قسم البيع</option>
+                        <option value="rent">قسم الإيجار</option>
+                        <option value="both">البيع والإيجار</option>
+                      </select>
+                    )}
                   </td>
                   <td className="px-3 py-3">
                     <span

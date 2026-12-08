@@ -150,6 +150,8 @@ export interface Staff {
   name: string;
   email: string;
   role: StaffRole;
+  /** Department (2026-12-08): "sale" (default when missing), "rent" or "both". The owner always sees both. A manager manages this department. */
+  dept?: "sale" | "rent" | "both";
   active: boolean;
   created_at: number;
   // Self-editable profile fields (see firestore.rules `staff`).

@@ -22,7 +22,7 @@ import { fmtDist, getFix, mapLink, officeOf, parsePoint } from "@/lib/crm/geo";
 import { dayDiff, exportCsv, fmtInt, fmtStamp, hm, iso, money, monthName, num, nowStamp, today, ym } from "@/lib/crm/util";
 import { ContactIcons, Empty, PageHeader, Pill } from "@/components/crm/ui";
 
-const ROLE_AR: Record<string, string> = { admin: "المالك", manager: "مدير مبيعات", sales: "موظف" };
+const ROLE_AR: Record<string, string> = { admin: "المالك", manager: "مدير قسم", sales: "موظف" };
 
 export default function TeamPage() {
   const { data, loaded, me } = useCrm();

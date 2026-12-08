@@ -16,7 +16,7 @@ import { fmtStamp, money, nowStamp, today, ym } from "@/lib/crm/util";
 import { ManagerTabs } from "@/components/crm/PageTabs";
 import { Empty } from "@/components/crm/ui";
 
-const ROLE_AR: Record<string, string> = { admin: "المالك", manager: "مدير مبيعات", sales: "موظف مبيعات" };
+const ROLE_AR: Record<string, string> = { admin: "المالك", manager: "مدير قسم", sales: "موظف" };
 const GOLD = "#b8b8b8", INK = "#333333";
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 const fmtDate = (s: string) => { const [y, m, d] = s.split("-"); return d && m && y ? +d + "/" + +m + "/" + y : s; };

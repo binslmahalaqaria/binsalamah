@@ -114,8 +114,8 @@
   },
   "StaffRole": {
     "admin": "Owner",
-    "manager": "Sales manager",
-    "sales": "Sales"
+    "manager": "Department manager",
+    "sales": "Employee"
   },
   "LeadSource": {
     "website_interest": "Website",

@@ -17,6 +17,7 @@ import {
 } from "./logic";
 import type { AttendanceDay, Client, Interest, LogEntry, Property, Proposal, Request, Unit, Viewing } from "./types";
 import { pushPropertyToOffers } from "./web-sync";
+import { DEAL_COLLECTIONS, withDeal } from "./dept";
 import { addDays, dayDiff, enDigits, fmtVisit, localDay, moneyFull, normPhone, nowStamp, num, phoneProblem, today } from "./util";
 
 const LOG_MAX = 80;
@@ -31,7 +32,8 @@ export async function write(col: string, id: string | null, data: object, mode: 
     else await setDoc(ref, clean(data));
     return id;
   }
-  const ref = await addDoc(collection(db, col), clean(data));
+  // A new record belongs to the creator's department (lib/crm/dept.ts).
+  const ref = await addDoc(collection(db, col), clean(DEAL_COLLECTIONS.includes(col) ? withDeal(data) : data));
   return ref.id;
 }
 /** Property writes also update the property's website listing, if it has one (lib/crm/web-sync.ts). */
@@ -69,7 +71,7 @@ export async function createClient(data: { phone?: string | null } & Record<stri
   checkPhone(data.phone);
   const ref = doc(collection(db, "clients"));
   const b = writeBatch(db);
-  b.set(ref, clean(data));
+  b.set(ref, clean(withDeal(data)));
   claimPhone(b, data.phone, ref.id);
   await b.commit();
   return ref.id;

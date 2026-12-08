@@ -17,6 +17,7 @@ import { createRequestFromInterest, FollowError } from "@/lib/crm/follow-ops";
 import { fireRun } from "@/lib/crm/follow-run";
 import { toggleTask, assignClient, interestsToOffers, createClient, setPropRef, deleteClient, isBadPhone, isPhoneTaken, nextAssignee, PHONE_TAKEN, releaseUnit, remove, updateClient, write, writeProperty } from "@/lib/crm/actions";
 import type { Client, Property, Request, Task, Unit } from "@/lib/crm/types";
+import { dealOfPurpose } from "@/lib/crm/dept";
 import { fmtStamp, normPhone, nowStamp, num, phoneProblem, splitList, today } from "@/lib/crm/util";
 import {
   ConfirmButton, ContactIcons, DistrictPicker, Field, RadioChips, ModalFrame, More, MultiCheck, Pill, PropPicker, Sec, Select,
@@ -215,13 +216,14 @@ const withCurrent = (list: string[], cur: (string | null | undefined)[]) =>
 /* Request                                                                */
 /* ====================================================================== */
 export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Request> & { _clientName?: string; _newName?: string; _newPhone?: string; _interestId?: string; _altReason?: string; _opId?: string } }) {
-  const { data, closeModal, openModal, toast } = useCrm();
+  const { data, closeModal, openModal, toast, deptView } = useCrm();
   const rec = id ? data.requests.find((r) => r.id === id) : undefined;
   const base: Partial<Request> = rec || preset || {};
   const presetClient = clientById(data, base.clientId);
   const { f, set } = useForm({
     clientId: s(base.clientId), newName: s(preset?._newName), newPhone: s(preset?._newPhone),
-    purpose: base.purpose || presetClient?.purpose || "شراء",
+    // Rental department → «إيجار», sales → «شراء» (2026-12-08); the owner picks when both are shown.
+    purpose: base.purpose || (deptView === "rent" ? "إيجار" : deptView === "sale" ? "شراء" : presetClient?.purpose || "شراء"),
     // Older requests have no type: they count as مشتري (client 2026-11-11).
     buyerType: base.buyerType || "مشتري",
     budget: s(base.budget ?? presetClient?.budget),
@@ -287,7 +289,7 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
         floors: needsFloor(f.propTypes) ? f.floors : [], requirements: f.requirements.trim() || null,
       };
       const body: Partial<Request> = {
-        ...demand, clientId: f.clientId, buyerType: f.buyerType || "مشتري", priority: f.priority, source: f.source || null, notes: f.notes.trim() || null,
+        ...demand, deal: dealOfPurpose(f.purpose), clientId: f.clientId, buyerType: f.buyerType || "مشتري", priority: f.priority, source: f.source || null, notes: f.notes.trim() || null,
         status: f.status || "جديد", assignee: pick,
         propertyId: f.propertyId || null, unit: f.unit || null, price: num(f.price), commissionPct: num(f.commissionPct) ?? 2.5,
         updatedAt: nowStamp(),
@@ -417,7 +419,7 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
           </>
         )}
         <Sec>متطلبات العميل</Sec>
-        <Field label="نوع الطلب"><Select value={f.purpose} onChange={(v) => set("purpose", v)} options={["شراء", "إيجار"]} /></Field>
+        <Field label="نوع الطلب"><Select value={f.purpose} onChange={(v) => set("purpose", v)} options={withCurrent(deptView === "rent" ? ["إيجار"] : deptView === "sale" ? ["شراء"] : ["شراء", "إيجار"], [f.purpose])} /></Field>
         <Field label="العميل"><RadioChips options={BUYER_TYPES.map((x) => [x, x] as [string, string])} value={f.buyerType} onChange={(v) => set("buyerType", v)} /></Field>
         <Field label="الميزانية القصوى *" full>
           <BudgetPicker value={f.budget} onChange={(v) => set("budget", v)} rent={f.purpose === "إيجار"} chip={(on) => "crm-btn sm" + (on ? " primary" : "")} placeholder="مثال: 3 مليون أو 750 ألف" />
@@ -471,11 +473,11 @@ export function RequestForm({ id, preset }: { id?: string; preset?: Partial<Requ
 /* Property                                                               */
 /* ====================================================================== */
 export function PropertyForm({ id }: { id?: string }) {
-  const { data, closeModal, toast, openModal } = useCrm();
+  const { data, closeModal, toast, openModal, deptView } = useCrm();
   const rec = data.props.find((p) => p.id === id);
   const r: Partial<Property> = rec || {};
   const { f, set, setF } = useForm({
-    title: s(r.title), type: r.type || "فيلا", purpose: r.purpose || "بيع", price: s(r.price), status: r.status || "متاح",
+    title: s(r.title), type: r.type || "فيلا", purpose: r.purpose || (deptView === "rent" ? "إيجار" : "بيع"), price: s(r.price), status: r.status || "متاح",
     district: s(r.district), area: s(r.area), bedrooms: s(r.bedrooms), bathrooms: s(r.bathrooms), floor: s(r.floor),
     priceNote: s(r.priceNote), link: s(r.link), images: (r.images || []).slice(), newImg: "",
     ownerKind: r.ownerKind || "مالك فرد", contactName: s(r.contactName), contactPhone: s(r.contactPhone), commissionNote: s(r.commissionNote),
@@ -558,7 +560,7 @@ export function PropertyForm({ id }: { id?: string }) {
     setBusy(true);
     try {
       const body: Partial<Property> = {
-        title: f.title.trim(), type: f.type, purpose: f.purpose, price: num(f.price), status: f.status, district: f.district.trim() || null,
+        title: f.title.trim(), type: f.type, purpose: f.purpose, deal: dealOfPurpose(f.purpose), price: num(f.price), status: f.status, district: f.district.trim() || null,
         area: num(f.area), bedrooms: num(f.bedrooms), bathrooms: num(f.bathrooms), floor: needsFloor([f.type]) && f.floor ? f.floor : null, priceNote: f.priceNote || null,
         link: f.link.trim() || null, images: f.images, ownerKind: f.ownerKind, contactName: f.contactName.trim() || null,
         contactPhone: f.contactPhone.trim() || null, commissionNote: f.commissionNote.trim() || null, waMessage: f.waMessage.trim() || null,
@@ -610,7 +612,7 @@ export function PropertyForm({ id }: { id?: string }) {
         )}
         <Field label="اسم العقار *" full><input value={f.title} placeholder="فيلا 250م النرجس" onChange={(e) => set("title", e.target.value)} /></Field>
         <Field label="النوع"><Select value={f.type} onChange={(v) => set("type", v)} options={withCurrent(data.propTypes, [f.type])} /></Field>
-        <Field label="للـ"><Select value={f.purpose} onChange={(v) => set("purpose", v)} options={["بيع", "إيجار"]} /></Field>
+        <Field label="للـ"><Select value={f.purpose} onChange={(v) => set("purpose", v)} options={withCurrent(deptView === "rent" ? ["إيجار"] : deptView === "sale" ? ["بيع"] : ["بيع", "إيجار"], [f.purpose])} /></Field>
         <Field label="السعر (ريال)"><input inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></Field>
         <Field label="الحالة"><Select value={f.status} onChange={(v) => set("status", v)} options={PSTATUS} /></Field>
         <Field label="الحي">

@@ -24,6 +24,7 @@ import type { CrmData, NumberFeed, RoundRobin } from "./logic";
 import { nowStamp } from "./util";
 import { PROP_LEGACY, PTYPES, SOURCES } from "./constants";
 import { setPreviewMode } from "./preview";
+import { deptOf, scopeByDept, setCurrentDeal, shownDeals, type Deal, type Dept } from "./dept";
 
 export type Modal =
   | { kind: "client"; id?: string }
@@ -66,6 +67,11 @@ interface CrmContextValue {
   startPreview: (uid: string) => void;
   stopPreview: () => void;
   setViewAs: (v: string) => void;
+  /** The signed-in (or previewed) user's department; the owner is "both" (lib/crm/dept.ts). */
+  dept: Dept;
+  /** Which department is shown: "all" (only for those who see both) | "sale" | "rent". */
+  deptView: "all" | Deal;
+  setDeptView: (v: "all" | Deal) => void;
   toast: (msg: string) => void;
   toastMsg: string | null;
   modal: Modal | null;
@@ -100,10 +106,11 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const realAdmin = realMe?.role === "admin";
   const realMgr = realAdmin || realMe?.role === "manager";
 
-  const [clients, setClients] = useState<Client[]>([]);
-  const [props, setProps] = useState<Property[]>([]);
-  const [requests, setRequests] = useState<Request[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  // «raw*» = everything the rules let this user read; the department filter is applied below (lib/crm/dept.ts).
+  const [rawClients, setClients] = useState<Client[]>([]);
+  const [rawProps, setProps] = useState<Property[]>([]);
+  const [rawRequests, setRequests] = useState<Request[]>([]);
+  const [rawTasks, setTasks] = useState<Task[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [chat, setChat] = useState<ChatMsg[]>([]);
@@ -111,8 +118,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const [dmBlocked, setDmBlocked] = useState(false);
   const [dmRetry, setDmRetry] = useState(0);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [viewings, setViewings] = useState<Viewing[]>([]);
+  const [rawProposals, setProposals] = useState<Proposal[]>([]);
+  const [rawViewings, setViewings] = useState<Viewing[]>([]);
+  const [deptView, setDeptViewState] = useState<"all" | Deal>("all");
   const [jrRetry, setJrRetry] = useState(0);
   const [invRetry, setInvRetry] = useState(0);
   const [hr, setHr] = useState<HrFile[]>([]);
@@ -133,6 +141,8 @@ export function CrmProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setViewAsState(store.get("crm.viewAs") || "");
+    const dv = store.get("crm.deptView");
+    if (dv === "sale" || dv === "rent") setDeptViewState(dv);
   }, []);
 
   const markLoaded = useCallback((k: string) => {
@@ -269,9 +279,21 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const isMgr = target ? target.role === "admin" || target.role === "manager" : realMgr;
   useEffect(() => setPreviewMode(!!target), [target]);
 
+  // Departments (2026-12-08): only the owner sees both; everyone else sees their own department's records, staff and tasks.
+  // The owner (or someone set to «بيع وإيجار») can narrow to one department with the switch in the header.
+  const dept = deptOf(me);
+  const shownKey = shownDeals(dept, deptView).join();
+  // New records are created under the department being worked in (the switch, else the user's own; both → sale).
+  useEffect(() => setCurrentDeal(shownKey === "rent" ? "rent" : "sale"), [shownKey]);
+  const scoped = useMemo(
+    () => scopeByDept({ clients: rawClients, props: rawProps, requests: rawRequests, proposals: rawProposals, viewings: rawViewings, tasks: rawTasks, staff }, shownKey.split(",") as Deal[]),
+    [rawClients, rawProps, rawRequests, rawProposals, rawViewings, rawTasks, staff, shownKey]
+  );
+  const { clients, props, requests, proposals, viewings, tasks, staff: staffV } = scoped;
+
   const data: CrmData = useMemo(
-    () => ({ proposals, viewings, clients, props, requests, tasks, staff, goals, att, hr, payroll, uid, isMgr, isAdmin, viewAs: isMgr ? viewAs : "", propTypes, sources, rr, feed }),
-    [proposals, viewings, clients, props, requests, tasks, staff, goals, att, hr, payroll, uid, isMgr, isAdmin, viewAs, propTypes, sources, rr, feed]
+    () => ({ proposals, viewings, clients, props, requests, tasks, staff: staffV, goals, att, hr, payroll, uid, isMgr, isAdmin, viewAs: isMgr ? viewAs : "", propTypes, sources, rr, feed }),
+    [proposals, viewings, clients, props, requests, tasks, staffV, goals, att, hr, payroll, uid, isMgr, isAdmin, viewAs, propTypes, sources, rr, feed]
   );
 
   const toast = useCallback((msg: string) => {
@@ -308,6 +330,14 @@ export function CrmProvider({ children }: { children: ReactNode }) {
     setViewAs: (v) => {
       setViewAsState(v);
       store.set("crm.viewAs", v);
+    },
+    dept,
+    deptView: dept === "both" ? deptView : dept,
+    setDeptView: (v) => {
+      setDeptViewState(v);
+      store.set("crm.deptView", v);
+      setViewAsState("");
+      store.set("crm.viewAs", "");
     },
     toast,
     toastMsg,
