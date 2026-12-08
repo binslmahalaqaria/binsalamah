@@ -111,7 +111,6 @@ export function CrmShell({ children }: { children: ReactNode }) {
       // Job applications from the website (client 2026-11-24): managers only.
       ...(data.isMgr ? [{ href: "/admin/careers", k: "careers", label: "طلبات التوظيف" }] : []),
       // Licensed marketers and developers (client 2026-12-02): accounts, property approval, commissions.
-      ...(data.isMgr ? [{ href: "/admin/partners", k: "team", label: "الشركاء" }] : []),
       ...(data.isMgr ? [{ href: "/admin/setup", k: "settings", label: "الإعدادات" }] : []),
     ]],
   ];
