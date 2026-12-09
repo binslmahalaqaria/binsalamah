@@ -86,7 +86,7 @@ export default function RequestsPage() {
       const c = clientById(data, r.clientId);
       const last = (c?.log || [])[0];
       return {
-        "رقم الطلب": r.ref ? "ط-" + r.ref : "", "العميل": c?.name || "", "الجوال": c?.phone || "", "المرحلة": r.status || "جديد", "الأولوية": r.priority || "", "الطلب": r.purpose || "", "العميل مشتري/مستثمر": r.buyerType || "مشتري",
+        "رقم الطلب": r.ref ? String(r.ref) : "", "العميل": c?.name || "", "الجوال": c?.phone || "", "المرحلة": r.status || "جديد", "الأولوية": r.priority || "", "الطلب": r.purpose || "", "العميل مشتري/مستثمر": r.buyerType || "مشتري",
         "درجة الاهتمام": c?.temp || "", "نوع العقار": typesOf(r).join("، "), "المنطقة": zonesOf(r).join("، "), "الأحياء": r.districts || "",
         "آخر تحديث": last ? lbl(last.type) + (last.text ? " — " + last.text : "") : "", "تاريخ آخر تحديث": last ? fmtStamp(last.at) : "", "الميزانية": r.budget ?? "", "الدفع": r.payment || "", "البنك": r.bank || "",
         "أقل مساحة": r.areaMin ?? "", "أعلى مساحة": r.areaMax ?? "", "أقل غرف": r.bedroomsMin ?? "", "الدور": (r.floors || []).join("، "), "التفاصيل": r.requirements || "",
@@ -111,7 +111,7 @@ export default function RequestsPage() {
     return (
       <div key={r.id} className={"crm-row relative grid-cols-2 gap-x-3 gap-y-2.5 sm:grid-cols-4 " + GRID + (late ? " late" : "")}>
         <div className="col-span-2 min-w-0 cursor-pointer pe-24 sm:col-span-4 xl:col-span-1 xl:pe-0" onClick={() => c && openClient(c.id, r.id)}>
-          {r.ref ? <span className="num me-1.5 rounded-md bg-[var(--crm-surface-2)] px-1.5 py-0.5 text-[12.5px] text-[var(--crm-ink-2)]">ط-{r.ref}</span> : null}<b className="font-heading text-[15px] hover:underline">{c ? c.name : "عميل محذوف"}</b>
+          {r.ref ? <span className="num me-1.5 rounded-md bg-[var(--crm-surface-2)] px-1.5 py-0.5 text-[12.5px] text-[var(--crm-ink-2)]">طلب {r.ref}</span> : null}<b className="font-heading text-[15px] hover:underline">{c ? c.name : "عميل محذوف"}</b>
           <div className="text-[11.5px] text-[var(--crm-ink-3)]">سُجّل الطلب {fmtStamp(r.createdAt)}{r.source ? " · " + r.source : ""}</div>
           <div className="mt-1 flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
             <SentBadge c={c} />

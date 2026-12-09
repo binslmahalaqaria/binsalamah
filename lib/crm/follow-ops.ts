@@ -167,8 +167,8 @@ export async function recordOutcome(run: Runner, d: CrmData, item: FollowItem, o
             price: propById(d, pid)?.price ?? null, sentAt: now, by: d.uid || null, assignee: r.assignee || c.assignee || d.uid || null,
             status: "غير مناسب", feedback: reason || "ما ناسبه — يبي بديل", history: [ev(d, "غير مناسب", "من اهتمام: ما ناسبه — يبي بديل")], updatedAt: now,
           });
-          setInterest((i) => ({ ...i, status: "غير مهتم", followUp: null, requestId: r.id, history: hist(i, d, "ما ناسبه — يبي بديل", (r.ref ? "ط-" + r.ref : "على طلبه") + (reason ? " — " + reason : "")) }));
-          logs.push(entry(d, "عرض غير مناسب", title + " — ما ناسبه ويبي بديل، سُجّل على طلبه" + (r.ref ? " ط-" + r.ref : "") + (reason ? ": " + reason : ""), pid, true));
+          setInterest((i) => ({ ...i, status: "غير مهتم", followUp: null, requestId: r.id, history: hist(i, d, "ما ناسبه — يبي بديل", (r.ref ? "طلب " + r.ref : "على طلبه") + (reason ? " — " + reason : "")) }));
+          logs.push(entry(d, "عرض غير مناسب", title + " — ما ناسبه ويبي بديل، سُجّل على طلبه" + (r.ref ? " " + r.ref : "") + (reason ? ": " + reason : ""), pid, true));
         }
         answered();
         break;
@@ -201,7 +201,7 @@ export async function recordOutcome(run: Runner, d: CrmData, item: FollowItem, o
         for (const v of freshViews) if (VIEW_OPEN.includes(v.status)) tx.update("viewings", v.id, { status: "ملغاة", history: [...(v.history || []), ev(d, "ملغاة", "لم يعد يبحث — " + reason)], updatedAt: now });
         patch.interests = (c.interests || []).map((i) => (INT_OPEN.includes(i.status) ? { ...i, status: "غير مهتم", followUp: null, history: hist(i, d, "لم يعد يبحث", reason) } : i));
         Object.assign(patch, { status: "غير مهتم", nextCall: null, visitAt: null, visitConfirmed: false, lastUpdate: "صرف النظر", lastUpdateAt: now });
-        const closed = freshReqs.map((r) => (r.ref ? "ط-" + r.ref : "طلب")).join("، ");
+        const closed = freshReqs.map((r) => (r.ref ? "طلب " + r.ref : "طلب")).join("، ");
         logs.push(entry(d, "صرف النظر", "لم يعد يبحث — " + reason + (closed ? " · أُلغي " + closed : ""), pid, true));
         break;
       }

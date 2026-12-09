@@ -106,7 +106,7 @@ export function ReqInterestList({ items }: { items: Proposal[] }) {
             <div className="grid min-w-0 gap-1">
               <div className="flex cursor-pointer flex-wrap items-center gap-1.5" onClick={() => openClient(c.id)}>
                 <b className="font-heading">{c.name}</b><PhoneTag phone={c.phone} name={c.name} /><TempPill t={c.temp} />
-                <Pill tone="muted">له طلب{r?.ref ? " ط-" + r.ref : ""}</Pill>
+                <Pill tone="muted">له طلب{r?.ref ? " " + r.ref : ""}</Pill>
                 {team && c.assignee ? <span className="text-xs text-[var(--crm-ink-3)]">{nameOf(data, c.assignee)}</span> : null}
               </div>
               {ps.map((p) => (
@@ -329,7 +329,7 @@ export function InterestForm({ clientId: c0, propertyId: p0, newName, newPhone }
         {preset && <Field label="العميل"><input value={preset.name} disabled aria-label="العميل" /></Field>}
         {openReq && (
           <div className="grid justify-items-start gap-1.5 rounded-lg bg-[var(--crm-warn-soft)] px-2.5 py-2 text-[13px] text-[var(--crm-warn)]">
-            <span><b>لديه طلب قائم{openReq.ref ? " (ط-" + openReq.ref + ")" : ""}.</b> ما يتسجل له اهتمام — سجّل العقار في العروض المرسلة على طلبه.</span>
+            <span><b>لديه طلب قائم{openReq.ref ? " رقم " + openReq.ref : ""}.</b> ما يتسجل له اهتمام — سجّل العقار في العروض المرسلة على طلبه.</span>
             <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "offersSent", reqId: openReq.id })}>سجّله في العروض المرسلة</button>
           </div>
         )}

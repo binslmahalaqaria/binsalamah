@@ -52,7 +52,7 @@ export default function ProposalsPage() {
       <div className="crm-card mb-3 flex flex-wrap items-center gap-2 p-2.5">
         <Select value={st} onChange={setSt} options={[["open", "القائمة"], ["due", "حان موعد متابعتها (" + dueN + ")"], ...PROP_ST.map((x) => [x, x] as [string, string])]} blank="كل الحالات" />
         {data.isMgr && <Select value={who} onChange={setWho} options={members(data).map((id) => [id, "عملاء " + nameOf(data, id)] as [string, string])} blank="كل الموظفين" />}
-        <input className="min-w-[180px] flex-1" value={q} placeholder="بحث باسم العميل أو الجوال أو العقار أو الرقم (#14 / ط-3)" onChange={(e) => setQ(e.target.value)} />
+        <input className="min-w-[180px] flex-1" value={q} placeholder="بحث باسم العميل أو الجوال أو العقار أو رقم العقار أو الطلب" onChange={(e) => setQ(e.target.value)} />
         <span className="muted ms-auto text-[13px]">{list.length} عرض</span>
       </div>
       {!list.length ? <Empty><span className="grid justify-items-center gap-2.5">لا توجد عروض بهذا الفلتر. تُسجَّل العروض تلقائياً عند إرسال عقار لعميل من صفحة الطلبات.<Link href="/admin/requests" className="crm-btn primary">اذهب إلى الطلبات</Link></span></Empty>

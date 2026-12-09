@@ -10,7 +10,7 @@ export interface Attached { clientId: string; reqId: string | null }
 
 const enDigits = (s: string) => s.replace(/[٠-٩]/g, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x)));
 const onlyDigits = (s: string | null | undefined) => enDigits(s || "").replace(/[^0-9]/g, "");
-export const reqLabel = (r: Request | null | undefined) => (r ? "طلب" + (r.ref ? " ط-" + r.ref : "") : "");
+export const reqLabel = (r: Request | null | undefined) => (r ? "طلب" + (r.ref ? " " + r.ref : "") : "");
 
 export function ChatAttach({ value, onChange }: { value: Attached | null; onChange: (v: Attached | null) => void }) {
   const { data } = useCrm();

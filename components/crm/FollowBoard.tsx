@@ -127,7 +127,7 @@ function FollowCard({ item: i, runner }: { item: FollowItem; runner: Runner }) {
           </div>
           <div className="mt-0.5 text-[13.5px]"><b>👉 {i.action}</b></div>
           <div className="text-[13px] text-[var(--crm-ink-2)]">
-            {i.propertyTitle ? "🏠 " + i.propertyTitle : ""}{i.propertyTitle && r ? " · " : ""}{r ? "طلب" + (r.ref ? " ط-" + r.ref : "") : ""}
+            {i.propertyTitle ? "🏠 " + i.propertyTitle : ""}{i.propertyTitle && r ? " · " : ""}{r ? "طلب" + (r.ref ? " " + r.ref : "") : ""}
           </div>
           <div className="text-xs text-[var(--crm-ink-3)]">
             الموعد: <span className={late ? "font-semibold text-[var(--crm-danger)]" : i.due === t ? "font-semibold text-[var(--crm-ink)]" : ""}>{relDay(i.due)}</span>
@@ -175,9 +175,9 @@ function FollowCard({ item: i, runner }: { item: FollowItem; runner: Runner }) {
           {mode === "alt" && (
             <>
               <input placeholder="وش اللي ما ناسبه؟ (اختياري)" value={text} onChange={(e) => setText(e.target.value)} />
-              {i.kind === "offer" && <>{confirmBtn(() => ({ kind: "alt", reason: text }), "سجّل: غير مناسب")}<span className="text-xs text-[var(--crm-ink-3)]">يُسجّل على طلبه{r?.ref ? " ط-" + r.ref : ""} — وإذا كل عروضه ما ناسبت يرجع الطلب إلى «جاري البحث».</span></>}
+              {i.kind === "offer" && <>{confirmBtn(() => ({ kind: "alt", reason: text }), "سجّل: غير مناسب")}<span className="text-xs text-[var(--crm-ink-3)]">يُسجّل على طلبه{r?.ref ? " " + r.ref : ""} — وإذا كل عروضه ما ناسبت يرجع الطلب إلى «جاري البحث».</span></>}
               {i.kind === "interest" && (openReq
-                ? <>{confirmBtn(() => ({ kind: "alt", reason: text }), "سجّل على طلبه القائم")}<span className="text-xs text-[var(--crm-ink-3)]">عنده طلب قائم{openReq.ref ? " ط-" + openReq.ref : ""} — يُسجّل العقار فيه «غير مناسب» ويتسكّر الاهتمام.</span></>
+                ? <>{confirmBtn(() => ({ kind: "alt", reason: text }), "سجّل على طلبه القائم")}<span className="text-xs text-[var(--crm-ink-3)]">عنده طلب قائم{openReq.ref ? " " + openReq.ref : ""} — يُسجّل العقار فيه «غير مناسب» ويتسكّر الاهتمام.</span></>
                 : <><button type="button" className="crm-btn sm primary" onClick={altToRequest}>افتح نموذج طلب جديد</button><span className="text-xs text-[var(--crm-ink-3)]">النموذج معبّأ بما نعرفه عنه — كمّل الناقص واحفظ. الاهتمام ما يتسكّر إلا إذا انحفظ الطلب، ويبقى مربوط فيه.</span></>)}
             </>
           )}
@@ -209,7 +209,7 @@ function FollowCard({ item: i, runner }: { item: FollowItem; runner: Runner }) {
           {mode === "stop" && (
             <>
               <input placeholder="السبب (مطلوب)" value={text} onChange={(e) => setText(e.target.value)} />
-              <span className="text-xs text-[var(--crm-ink-3)]">يتسكّر {openReq ? "طلبه" + (openReq.ref ? " ط-" + openReq.ref : "") + " و" : ""}اهتماماته ومواعيده القائمة، والعميل يصير «غير مهتم».</span>
+              <span className="text-xs text-[var(--crm-ink-3)]">يتسكّر {openReq ? "طلبه" + (openReq.ref ? " " + openReq.ref : "") + " و" : ""}اهتماماته ومواعيده القائمة، والعميل يصير «غير مهتم».</span>
               {confirmBtn(() => (text.trim() ? { kind: "stop", reason: text } : (setErr("اكتب السبب"), null)), "تأكيد الإغلاق", "danger")}
             </>
           )}

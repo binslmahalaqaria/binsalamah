@@ -182,7 +182,7 @@ export function buildFollowups(d: CrmData, opts: { today: string; until: string 
     for (const r of d.requests.filter((x) => x.clientId === c.id && OPEN_REQ(x) && WORK_STAGES.includes(x.status || ""))) {
       if (hasAny((i) => i.requestId === r.id || (i.kind === "request" && i.clientId === c.id))) continue;
       if (d.tasks.some((t) => !t.done && t.linkKind === "request" && t.linkId === r.id)) continue;
-      needNext.push({ key: "request:" + r.id, kind: "request", clientId: c.id, requestId: r.id, title: "طلب" + (r.ref ? " ط-" + r.ref : "") + " — " + (r.status === "أرسلنا خيارات" ? "تم إرسال عروض" : r.status), assignee: r.assignee || c.assignee || null });
+      needNext.push({ key: "request:" + r.id, kind: "request", clientId: c.id, requestId: r.id, title: "طلب" + (r.ref ? " " + r.ref : "") + " — " + (r.status === "أرسلنا خيارات" ? "تم إرسال عروض" : r.status), assignee: r.assignee || c.assignee || null });
     }
     for (const x of c.interests || []) {
       if (!INT_OPEN.includes(x.status) || x.origin) continue;

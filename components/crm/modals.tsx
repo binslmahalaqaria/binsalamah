@@ -121,10 +121,10 @@ function UpdateModal({ clientId, type: t0, propertyId: p0, reqId }: { clientId: 
     // Closing the client («ما يبي أي عقار» / «رقم خاطئ», client 2026-12-02): ask whether his open requests close too, so
     // they don't stay open in الطلبات. A property that didn't suit is «غير مناسب» on the offer instead and never gets here.
     const openReqs = ["صرف النظر", "رقم خاطئ"].includes(type) ? data.requests.filter((r) => r.clientId === clientId && OPEN_REQ(r)) : [];
-    const cancelReqs = openReqs.length && window.confirm("العميل عنده " + (openReqs.length === 1 ? "طلب مفتوح" : openReqs.length + " طلبات مفتوحة") + " (" + openReqs.map((r) => (r.ref ? "ط-" + r.ref : "طلب")).join("، ") + ").\nتلغيها مع قفل العميل؟\n\n(«إلغاء» = يبقى الطلب مفتوح)") ? openReqs : [];
+    const cancelReqs = openReqs.length && window.confirm("العميل عنده " + (openReqs.length === 1 ? "طلب مفتوح" : openReqs.length + " طلبات مفتوحة") + " (" + openReqs.map((r) => (r.ref ? "طلب " + r.ref : "طلب")).join("، ") + ").\nتلغيها مع قفل العميل؟\n\n(«إلغاء» = يبقى الطلب مفتوح)") ? openReqs : [];
     try {
       const titles = [...props.map((id) => data.props.find((p) => p.id === id)?.title), ...extras.map((x) => x.title.trim())].filter(Boolean);
-      const text = [note.trim(), titles.length > 1 ? "العقارات: " + titles.join("، ") : "", cancelReqs.length ? "أُلغي " + cancelReqs.map((r) => (r.ref ? "ط-" + r.ref : "طلبه")).join("، ") : ""].filter(Boolean).join(" — ");
+      const text = [note.trim(), titles.length > 1 ? "العقارات: " + titles.join("، ") : "", cancelReqs.length ? "أُلغي " + cancelReqs.map((r) => (r.ref ? "طلب " + r.ref : "طلبه")).join("، ") : ""].filter(Boolean).join(" — ");
       await applyUpdate(data, clientId, type, nx, text, props[0] || null, { reqId, noCall: picked && next === "none" });
       // Only the request's stage: the log entry above already says so (writing the client again would overwrite it).
       for (const r of cancelReqs) await write("requests", r.id, { status: "ملغي", updatedAt: nowStamp() }, "update");

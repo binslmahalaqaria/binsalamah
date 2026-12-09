@@ -130,7 +130,7 @@ export default function ClientsPage() {
         } />
       {moving && data.isMgr && <TransferClients onClose={() => setMoving(false)} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث بالاسم أو الجوال أو الحي أو رقم الطلب (ط-12)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث بالاسم أو الجوال أو الحي أو رقم الطلب" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className="crm-btn" aria-expanded={showF} onClick={() => setShowF((v) => !v)}>
           فلترة{nF > 0 && <span className="num rounded-full bg-[var(--crm-ink)] px-1.5 text-[11px] text-white">{nF}</span>}
         </button>
