@@ -8,6 +8,8 @@
 import { useState } from "react";
 import { useCrm } from "@/lib/crm/store";
 import { skipFollow } from "@/lib/crm/auto-follow";
+import { write } from "@/lib/crm/actions";
+import type { Client } from "@/lib/crm/types";
 import { relDay } from "@/lib/crm/util";
 import { Pill } from "./ui";
 
@@ -23,7 +25,34 @@ export function NoFollowCheck({ value, onChange }: { value: boolean; onChange: (
   );
 }
 
-type Target = { kind: "offer"; id: string } | { kind: "interest"; clientId: string; id: string };
+/**
+ * The per-client switch in the client file: stops every automatic message to this client (waiting and future ones)
+ * until switched back on. Always there while the feature is on, even when every earlier message was already sent.
+ */
+export function ClientAutoFollow({ c }: { c: Client }) {
+  const { settings, toast } = useCrm();
+  const [busy, setBusy] = useState(false);
+  if (!settings.autoFollow?.on) return null;
+  const off = !!c.noAutoFollow;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await write("clients", c.id, { noAutoFollow: !off }, "update");
+      toast(off ? "رجعت الرسائل التلقائية لهذا العميل" : "تمام، ما راح تنرسل له رسائل تلقائية");
+    } catch { toast("تعذّر الحفظ، حاول مرة ثانية"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="crm-card flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+      <span className="text-[13.5px] font-semibold">{off ? "🚫 الرسائل التلقائية موقفة لهذا العميل" : "📨 الرسائل التلقائية مفعّلة لهذا العميل"}</span>
+      <button type="button" disabled={busy} className={"crm-btn sm " + (off ? "primary" : "")} onClick={toggle}>
+        {off ? "✅ تفعيل الرسائل" : "🚫 إيقاف الرسائل"}
+      </button>
+    </div>
+  );
+}
+
+type Target = { kind: "offer"; id: string } |{ kind: "interest"; clientId: string; id: string };
 
 /** `sentAt`: when the offer was sent / the interest recorded. Before the feature was switched on nothing is sent, so no button. */
 /** `part`: "pill" = only the sent/skipped tag (beside the title), "button" = only «لا ترسل له», on its own line above
@@ -41,15 +70,20 @@ export function AutoFollowTag({ target, at, skip, waiting, sentAt, part, why }: 
     } catch { toast("تعذّر الحفظ، حاول مرة ثانية"); }
     finally { setBusy(false); }
   };
-  if (at && part === "button") return null;
-  if (!at && part === "pill") return null;
-  if (at && skip)
-    return (
-      <button type="button" disabled={busy} title="اضغط لإرجاع رسالة العقار"
-        onClick={(e) => { e.stopPropagation(); if (confirm("ترجّع إرسال رسالة العقار لهذا العميل؟")) run(true); }}>
-        <Pill tone="muted">🚫 أُلغيت رسالة العقار</Pill>
+  // Cancelled: the tag beside the title, and «✅ تفعيل إرسال رسالة العقار» on the button line (client 2026-12-07:
+  // «ابي اقدر افعل الارسال لو ابي وهو ملغي»).
+  if (at && skip) {
+    if (part === "pill") return <Pill tone="muted">🚫 أُلغيت رسالة العقار</Pill>;
+    const on = (
+      <button type="button" disabled={busy} className="crm-btn sm"
+        onClick={(e) => { e.stopPropagation(); run(true); }}>
+        ✅ تفعيل إرسال رسالة العقار
       </button>
     );
+    return part === "button" ? on : <><Pill tone="muted">🚫 أُلغيت رسالة العقار</Pill>{on}</>;
+  }
+  if (at && part === "button") return null;
+  if (!at && part === "pill") return null;
   if (at) return <Pill tone="muted">{"📨 متابعة تلقائية " + relDay(at.slice(0, 10))}</Pill>;
   const since = settings.autoFollow?.since;
   if (!settings.autoFollow?.on || !since) return null;

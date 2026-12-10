@@ -8,9 +8,9 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useCrm } from "@/lib/crm/store";
-import { visibleClients, propMsg, nameOf } from "@/lib/crm/logic";
+import { visibleClients, propMsg, nameOf, clientById } from "@/lib/crm/logic";
 import { intl, nowStamp } from "@/lib/crm/util";
-import { skipNewFollows } from "@/lib/crm/auto-follow";
+import { skipNewFollows, unskipNewFollows } from "@/lib/crm/auto-follow";
 import { waApi, type WaSource } from "@/lib/crm/wa";
 import { trackedUrl } from "@/lib/crm/track";
 import { clientForNumber, recordWaSend } from "@/lib/crm/actions";
@@ -154,9 +154,20 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
                   <span className="text-end text-[13px]">{x.ok ? "✓ أُرسل" : "✗ تعذّر الإرسال"}{x.why && <span className="block text-[12px] text-[var(--crm-ink-3)]">{x.why}</span>}</span>
                 </div>
                 {/* «إلغاء إرسال رسالة العقار» (client 2026-12-07): stops the automatic «انطباعك عن العقار» message for what was just sent. */}
-                {x.ok && x.cid && x.from && settings.autoFollow?.on && (stopped[x.cid]
-                  ? <span className="text-[12.5px] text-[var(--crm-ink-3)]">🚫 أُلغيت رسالة العقار، ما راح تنرسل له</span>
-                  : <button type="button" className="crm-btn sm justify-self-start" disabled={stopping === x.cid}
+                {x.ok && x.cid && x.from && settings.autoFollow?.on && !clientById(data, x.cid)?.noAutoFollow && (stopped[x.cid]
+                  ? <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12.5px] text-[var(--crm-ink-3)]">🚫 أُلغيت رسالة العقار</span>
+                      <button type="button" className="crm-btn sm" disabled={stopping === x.cid}
+                        onClick={async () => {
+                          setStopping(x.cid!);
+                          try { await unskipNewFollows(x.cid!, x.from!); setStopped((s) => ({ ...s, [x.cid!]: false })); toast("رجعت رسالة العقار لـ" + x.name); }
+                          catch { toast("تعذّر التفعيل، حاول مرة ثانية"); }
+                          finally { setStopping(null); }
+                        }}>
+                        ✅ تفعيل إرسال رسالة العقار
+                      </button>
+                    </div>
+                  :<button type="button" className="crm-btn sm justify-self-start" disabled={stopping === x.cid}
                       onClick={async () => {
                         setStopping(x.cid!);
                         try { await skipNewFollows(x.cid!, x.from!, data.uid); setStopped((s) => ({ ...s, [x.cid!]: true })); toast("تمام، أُلغي إرسال رسالة العقار لـ" + x.name); }
@@ -165,7 +176,7 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
                       }}>
                       🚫 إلغاء إرسال رسالة العقار
                     </button>)}
-                {x.ok && x.cid && settings.autoFollow?.on && !stopped[x.cid] && <span className="text-[12px] text-[var(--crm-ink-3)]">بتوصله رسالة يسأله عن انطباعه {settings.autoFollow.minutes ? "بعد " + settings.autoFollow.minutes + " دقيقة" : "بعد " + (settings.autoFollow.days || 3) + " أيام"}</span>}
+                {x.ok && x.cid && settings.autoFollow?.on && !clientById(data, x.cid)?.noAutoFollow && !stopped[x.cid] &&<span className="text-[12px] text-[var(--crm-ink-3)]">بتوصله رسالة يسأله عن انطباعه {settings.autoFollow.minutes ? "بعد " + settings.autoFollow.minutes + " دقيقة" : "بعد " + (settings.autoFollow.days || 3) + " أيام"}</span>}
               </div>
             ))}
             <span className="text-[12.5px] text-[var(--crm-ink-3)]">من أُرسل له صارت عنده علامة «أُرسل» في العملاء والطلبات.</span>

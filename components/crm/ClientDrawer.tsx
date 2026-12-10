@@ -15,6 +15,7 @@ import { SOLD_ST, TEMPS, lbl } from "@/lib/crm/constants";
 import { TaskRow } from "./TaskRow";
 import { ProposalRow, ViewingRow } from "./Journey";
 import { InterestRow } from "./Interests";
+import { ClientAutoFollow } from "./AutoFollowTag";
 
 export function ClientDrawer() {
   const { data, drawer, closeClient, openModal, toast } = useCrm();
@@ -86,6 +87,8 @@ export function ClientDrawer() {
             <span className="flex-1" />
             <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "client", id: c.id })}>تعديل البيانات</button>
           </div>
+
+          <ClientAutoFollow c={c} />
 
           <section className="crm-card grid gap-2.5 p-3.5">
             <h3 className="text-[14.5px]">الخطوة التالية</h3>

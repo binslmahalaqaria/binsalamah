@@ -43,6 +43,8 @@ export interface Client {
   /** Department (2026-12-08): "rent" for rental clients; missing = sale (lib/crm/dept.ts). */
   deal?: "sale" | "rent" | null;
   interests?: Interest[];
+  /** «إيقاف الرسائل» in the client file: this client gets no automatic WhatsApp follow-up while true. */
+  noAutoFollow?: boolean | null;
   /** What was sent to this client per property from the CRM's «إرسال للعميل»: msg = property message, drive = photos link, pdf = project file (ISO time each). */
   sentProps?: Record<string, { msg?: string; drive?: string; pdf?: string }> | null;
   /** Opens of the client's tracked links per property (written by the server on /f/<code>, client 2026-12-01). */

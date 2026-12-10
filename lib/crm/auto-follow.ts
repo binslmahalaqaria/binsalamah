@@ -47,7 +47,7 @@ export function dueFollows(d: CrmData, cfg: AutoFollow, mine: (c: Client) => boo
   if (!cfg.on || !cfg.since) return [];
   const wait = cfg.minutes ? cfg.minutes * 60e3 : (cfg.days || 3) * 864e5;
   const since = cfg.since, cut = new Date(Date.now() - wait).toISOString();
-  const okClient = (c: Client | undefined): c is Client => !!c?.phone && c.status !== "غير مهتم" && mine(c);
+  const okClient = (c: Client | undefined): c is Client => !!c?.phone && c.status !== "غير مهتم" && !c.noAutoFollow && mine(c);
   const out: FollowItem[] = [];
   for (const p of d.proposals) {
     if (!["أُرسل", "بانتظار الرد"].includes(p.status) || p.autoFollowAt || p.sentAt < since || p.sentAt > cut) continue;
@@ -123,6 +123,22 @@ export async function skipNewFollows(clientId: string, from: string, by: string 
   });
 }
 
+/** Undoes `skipNewFollows`: the offers and interests of this client recorded since `from` and cancelled get the message again. */
+export async function unskipNewFollows(clientId: string, from: string) {
+  const snap = await getDocs(query(collection(db, "proposals"), where("clientId", "==", clientId)));
+  for (const s of snap.docs) {
+    const p = s.data() as Proposal;
+    if (p.autoFollowSkip && String(p.sentAt || "") >= from) await skipFollow({ kind: "offer", id: s.id }, null, true);
+  }
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, "clients", clientId);
+    const s = await tx.get(ref);
+    const list = (s.data()?.interests || []) as Interest[];
+    if (!list.some((i) => i.autoFollowSkip && String(i.at || "") >= from)) return;
+    tx.update(ref, { interests: list.map((i) => (i.autoFollowSkip && String(i.at || "") >= from ? { ...i, autoFollowAt: null, autoFollowSkip: null } : i)) });
+  });
+}
+
 /**
  * Right after a property is sent from anywhere (client 2026-12-06: «اول ماترسل يجيني خيار اوقف الارسال او اخليه»):
  * the send code calls `askFollow`, and `FollowAsk` (in the CRM shell) asks «خلها / أوقفها» for what is now waiting.
@@ -142,6 +158,7 @@ export async function newFollowTitles(d: CrmData, clientId: string, from: string
     if (!p.autoFollowAt && ["أُرسل", "بانتظار الرد"].includes(p.status) && String(p.sentAt || "") >= from) out.push(title(p.propertyId, p.propertyTitle));
   }
   const c = await getDoc(doc(db, "clients", clientId));
+  if (c.data()?.noAutoFollow) return [];
   for (const i of ((c.data()?.interests || []) as Interest[]))
     if (!i.autoFollowAt && i.status === "متابعة" && !i.origin && !i.requestId && String(i.at || "") >= from) out.push(title(i.propertyId, i.propertyTitle));
   return Array.from(new Set(out));

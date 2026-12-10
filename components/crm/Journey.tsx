@@ -42,9 +42,9 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
   const booked = data.viewings.some((v) => v.requestId === p.requestId && (v.propertyId || "") === (p.propertyId || "") && ["مجدولة", "مؤجلة"].includes(v.status));
   const followProps = {
     target: { kind: "offer" as const, id: p.id }, at: p.autoFollowAt, skip: p.autoFollowSkip, sentAt: p.sentAt,
-    waiting: waiting && !!c?.phone && c.status !== "غير مهتم" && !booked,
+    waiting: waiting && !!c?.phone && c.status !== "غير مهتم" && !c.noAutoFollow && !booked,
     // Why no message, for an offer still open (client 2026-12-07).
-    why: !canVisit ? null : booked || p.status === "تم تحديد معاينة" ? "محجوز له زيارة" : !waiting ? "سُجّل رأيه في العقار" : !c?.phone ? "ما له رقم" : c.status === "غير مهتم" ? "العميل غير مهتم" : null,
+    why: !canVisit ? null : c?.noAutoFollow ? "موقفة لهذا العميل" : booked || p.status === "تم تحديد معاينة" ? "محجوز له زيارة" : !waiting ? "سُجّل رأيه في العقار" : !c?.phone ? "ما له رقم" : c.status === "غير مهتم" ? "العميل غير مهتم" : null,
   };
   return (
     <div className="crm-row grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
