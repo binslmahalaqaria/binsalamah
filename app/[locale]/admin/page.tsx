@@ -25,7 +25,6 @@ import { ContactIcons, Empty, PageHeader, PhoneTag, Pill } from "@/components/cr
 import { TaskRow } from "@/components/crm/TaskRow";
 import { toggleTodo, usePrivateTodos } from "@/components/crm/PrivateTodos";
 import { TempPill } from "@/components/crm/bits";
-import { isOpenInterest } from "@/components/crm/Interests";
 import { FollowCards, NeedNextList } from "@/components/crm/FollowBoard";
 import { buildFollowups } from "@/lib/crm/followups";
 
@@ -104,13 +103,10 @@ export default function HomeDashboard() {
   // Last day shown: today, a week, a month, or everything.
   const end = range === "day" ? t : range === "week" ? addDays(7) : range === "month" ? addDays(30) : "9999-12-31";
   const due = (c: Client) => !!c.nextCall && c.nextCall <= end;
-  // 1) New customers to call: no open request yet — call due today/overdue, or a new number not tried today.
-  // A client with an open interest that is due is followed up in «متابعة الاهتمامات» (or the ads page), not here
-  // (client 2026-11-18). One whose interest is not due yet but whose call is still shows here (audit 2026-12-01:
-  // before, such a call showed nowhere).
-  const intDue = (c: Client) => (c.interests || []).some((x) => isOpenInterest(x) && !!x.followUp && x.followUp <= end);
-  const newCalls = mine.filter((c) =>
-    !open(c).length && !intDue(c) && ((isActive(c) && due(c)) || (c.status === TO_CONTACT && (!c.nextCall || due(c)) && !calledToday(c)))).sort(byPrio);
+  // 1) «مكالمات العملاء الجدد»: only numbers from «الأرقام» (status «للتواصل») with no request and no interest
+  // (owner 2026-12-14). A client with a request shows with the requests, one with an interest with the interests.
+  const hasRecord = (c: Client) => !!(c.interests || []).length || data.requests.some((r) => r.clientId === c.id);
+  const newCalls = mine.filter((c) => c.status === TO_CONTACT && !hasRecord(c) && (!c.nextCall || due(c)) && !calledToday(c)).sort(byPrio);
   // 2) Follow-ups: customers with a request whose follow-up is due (negotiations have their own section).
   const negSt = ["تفاوض", "عربون"];
   // Each customer in one section only: offers, viewings and negotiations have their own sections below.
@@ -281,7 +277,7 @@ export default function HomeDashboard() {
         );
       })()}
 
-      <Section n={1} title="مكالمات العملاء الجدد" count={newCalls.length} hint="عملاء بدون طلب بعد، وأرقام جديدة وزّعها المدير — سجّل نتيجة كل مكالمة">
+      <Section n={1} title="مكالمات العملاء الجدد" count={newCalls.length} hint="أرقام خانة «الأرقام» اللي ما لها طلب ولا اهتمام — سجّل نتيجة كل مكالمة">
         {newCalls.map((c) => {
           const miss = missedStreak(c), l = lastCall(c);
           return (
