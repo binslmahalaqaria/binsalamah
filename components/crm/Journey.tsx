@@ -15,6 +15,7 @@ import { ContactIcons, Kebab, PhoneTag, Pill } from "./ui";
 import { PostponeButton } from "./Postpone";
 import { AutoFollowTag } from "./AutoFollowTag";
 import { offerMessage } from "./Interests";
+import { hasVisited } from "@/lib/crm/auto-follow";
 
 /** `postpone` (home «عروض بانتظار رد العميل», client 2026-11-15): shows the client's follow-up date and «⏰ تأجيل». */
 export function ProposalRow({ p, showClient = true, postpone: withPostpone = false }: { p: Proposal; showClient?: boolean; postpone?: boolean }) {
@@ -77,7 +78,7 @@ export function ProposalRow({ p, showClient = true, postpone: withPostpone = fal
       <AutoFollowTag part="button" {...followProps} />
       <div className="flex flex-wrap items-center gap-1.5">
         {/* WhatsApp opens with the offer follow-up message ready (client 2026-11-18). */}
-        {showClient && <ContactIcons phone={c?.phone} text={c && ["أُرسل", "بانتظار الرد", "مهتم"].includes(p.status) ? offerMessage(data, c, [pr?.title || p.propertyTitle || "العقار"]) : undefined} />}
+        {showClient && <ContactIcons phone={c?.phone} text={c && ["أُرسل", "بانتظار الرد", "مهتم"].includes(p.status) ? offerMessage(data, c, [pr?.title || p.propertyTitle || "العقار"], hasVisited(data, c, p.propertyId, p.propertyTitle)) : undefined} />}
         {waiting && <>
           <button type="button" className="crm-btn sm primary" disabled={busy} onClick={() => set("مهتم")}>مهتم</button>
           <button type="button" className="crm-btn sm danger" disabled={busy} onClick={() => { const fb = window.prompt("سبب عدم مناسبته (اختياري)") ?? undefined; if (fb !== undefined) set("غير مناسب", fb); }}>غير مناسب</button>

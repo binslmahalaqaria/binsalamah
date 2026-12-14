@@ -15,6 +15,15 @@ export const AUTO_FOLLOW_DEFAULT: AutoFollow = {
   on: false, days: 3, source: null, since: null,
   text: "السلام عليكم ورحمة الله، حيّاك الله 🌷\n\nمعك {الموظف} من بن سلمه العقارية.\nسبق وأرسلنا لك عرض {العقار}، وودنا نعرف انطباعك عنه: هل تمت الزيارة؟ هل ناسبك وحاب ننسّق لك موعد زيارة؟ أو حاب نشوف لك عقار آخر اذا العرض غير مناسب معك؟\n\nحاضرين لخدمتك طال عمرك.",
 };
+/** The automatic message for a property the client already visited (owner 2026-12-13): asks for the impression. */
+export const VISITED_FOLLOW_TEXT = "السلام عليكم ورحمة الله، حيّاك الله 🌷\n\nمعك {الموظف} من بن سلمه العقارية.\nسعدنا بزيارتك، وودنا نعرف انطباعك عن {العقار}: هل ناسبك ونكمل معك؟ وإذا عندك أي استفسار عن السعر أو التفاصيل حنا حاضرين، وإذا ما ناسبك نرشّح لك غيره.\n\nحاضرين لخدمتك طال عمرك.";
+
+/** A visit is recorded («تمت») for this client on this property; `title` matches a property not in the system. */
+export function hasVisited(d: CrmData, c: Client, propertyId: string | null | undefined, title?: string | null) {
+  return d.viewings.some((v) => v.clientId === c.id && v.status === "تمت" && (propertyId ? v.propertyId === propertyId : !v.propertyId && !!title && v.propertyTitle === title))
+    || (!!propertyId && (c.log || []).some((l) => l.type === "زار العقار" && l.propertyId === propertyId));
+}
+
 export const AUTO_LOG = "متابعة تلقائية";
 /** Sending hours (Riyadh, the browser's clock): 10:00–21:00. */
 export const inSendingHours = (d = new Date()) => d.getHours() >= 10 && d.getHours() < 21;

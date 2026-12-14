@@ -65,3 +65,6 @@
 Row template to copy:
 | YYYY-MM-DD | Phase 0/1/2/3 | short description of what was tested | Pass / Fail / Blocked | details, bug link, or reason | who ran it |
 -->
+
+## 2026-12-13 - message after a recorded visit
+- tsc, eslint on the changed files, scripts/test-followups.ts (16 pass), one-off check of the message functions on made-up data: pass. Not click-tested in a browser.

@@ -13,7 +13,7 @@ import type { Client, Interest, Proposal } from "@/lib/crm/types";
 import { addDays, ageDays, fmtStamp, fmtVisit, nowStamp, phoneProblem, relDay, splitList, today } from "@/lib/crm/util";
 import { ConfirmButton, ContactIcons, Field, Kebab, ModalFrame, PhoneTag, Pill, PropPicker, RadioChips, Select } from "./ui";
 import { AutoFollowTag, NoFollowCheck } from "./AutoFollowTag";
-import { askFollow, skipNewFollows } from "@/lib/crm/auto-follow";
+import { askFollow, hasVisited, skipNewFollows } from "@/lib/crm/auto-follow";
 import { TempPill } from "./bits";
 import { DupHint, dupMsg, findDup, takenMsg } from "./forms";
 import { PostponeButton } from "./Postpone";
@@ -26,6 +26,8 @@ export function interestMessage(d: CrmData, c: Client, xs: Interest[]) {
   const list = titles.length > 1 ? titles.slice(0, -1).join("، ") + " و" + titles[titles.length - 1] : titles[0] || "العقار";
   const nameOnly = /^[\d\s+()-]+$/.test((c.name || "").trim()) || !c.name?.trim();
   const me = (nameOf(d, d.uid) || "").trim().split(/\s+/)[0];
+  // Every property asked about was already visited (owner 2026-12-13): ask for the impression, not for a visit.
+  if (xs.length && xs.every((x) => hasVisited(d, c, x.propertyId, x.propertyTitle))) return visitedMessage(d, c, titles.map((t) => t || "العقار"));
   return [
     "السلام عليكم ورحمة الله، حيّاك الله" + (nameOnly ? "" : " أستاذ " + c.name.trim()) + " 🌷",
     "",
@@ -37,9 +39,16 @@ export function interestMessage(d: CrmData, c: Client, xs: Interest[]) {
 }
 
 /** Follow-up on a sent offer (client 2026-11-18): same wording and signature as `interestMessage`, asking for their impression. */
-export function offerMessage(d: CrmData, c: Client, titles: string[]) {
+export function offerMessage(d: CrmData, c: Client, titles: string[], visited = false) {
+  if (visited) return visitedMessage(d, c, titles);
   return staffMessage(d, c, (titles.length ? "سبق وأرسلنا لك عرض " + joinAr(titles) + "، وودنا نعرف انطباعك عنه" : "سبق وأرسلنا لك عروض عقارية، وودنا نعرف انطباعك عنها") +
     ": هل ناسبك وحاب ننسّق لك موعد زيارة؟ أو حاب نشوف لك عقار آخر اذا العرض غير مناسب معك؟");
+}
+
+/** After a recorded visit (owner 2026-12-13). Same frame and signature as the other ready messages. */
+export function visitedMessage(d: CrmData, c: Client, titles: string[]) {
+  return staffMessage(d, c, "سعدنا بزيارتك، وودنا نعرف انطباعك عن " + joinAr(titles) +
+    ": هل ناسبك ونكمل معك؟ وإذا عندك أي استفسار عن السعر أو التفاصيل حنا حاضرين، وإذا ما ناسبك نرشّح لك غيره.");
 }
 
 /** «أ، ب وج». */

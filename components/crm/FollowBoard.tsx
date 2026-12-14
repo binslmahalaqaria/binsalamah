@@ -17,6 +17,7 @@ import { fireRun } from "@/lib/crm/follow-run";
 import { ContactIcons, PhoneTag, Pill } from "./ui";
 import { TempPill } from "./bits";
 import { interestMessage, offerMessage, staffMessage } from "./Interests";
+import { hasVisited } from "@/lib/crm/auto-follow";
 
 const KIND: Record<FollowKind, [string, "muted" | "warm" | "ok" | "hot" | "accent"]> = {
   offer: ["عرض مرسل", "accent"], interest: ["اهتمام", "warm"], viewConfirm: ["موعد معاينة", "ok"], viewResult: ["بعد المعاينة", "hot"], request: ["طلب", "muted"],
@@ -34,7 +35,7 @@ type Mode = Outcome["kind"] | null;
 function waText(d: CrmData, c: Client, i: FollowItem) {
   const t = i.propertyTitle || "العقار";
   const x = itemInterest(d, i);
-  if (i.kind === "offer") return offerMessage(d, c, [t]);
+  if (i.kind === "offer") return offerMessage(d, c, [t], hasVisited(d, c, i.propertyId, i.propertyTitle));
   if (i.kind === "interest" && x) return interestMessage(d, c, [x]);
   if (i.kind === "viewConfirm") return staffMessage(d, c, "حبيت أأكد معك موعد معاينة " + t + (i.visitAt ? " (" + relDay(i.visitAt.slice(0, 10)) + " " + i.visitAt.slice(11, 16) + ")" : "") + ". نتشرف فيك، وإذا تحتاج تغيّر الموعد بلغنا.");
   if (i.kind === "viewResult") return staffMessage(d, c, "حبيت أتابع معك بعد زيارتك لـ" + t + "، وودنا نعرف انطباعك عنه: هل ناسبك ونكمل معك؟ أو حاب نشوف لك عقار آخر؟");

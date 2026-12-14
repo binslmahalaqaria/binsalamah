@@ -154,3 +154,7 @@
 - [ ] «تفعيل في الموقع» on a project: the listing's units table shows each unit's living rooms and bathrooms (townhouse 5 / penthouse 4 style differences are kept per unit).
 - [ ] Editing a unit's bathrooms in the CRM updates the linked listing's unit; editing it in the website offer form updates the CRM unit; an empty CRM value does not wipe the listing's value.
 - [ ] A project saved before this change (no per-unit values) behaves as before.
+
+## Message after a recorded visit (2026-12-13)
+- Record a visit result on an offer, then open its WhatsApp button: the text asks for the impression, not for a visit appointment.
+- Same for an interest row and its follow-up card. A booked but not yet recorded visit keeps the old text.

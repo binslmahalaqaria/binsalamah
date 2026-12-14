@@ -11,7 +11,7 @@ import { useCrm } from "@/lib/crm/store";
 
 import { isPreview } from "@/lib/crm/preview";
 import { waApi, type WaSource } from "@/lib/crm/wa";
-import { AUTO_FOLLOW_DEFAULT, claimFollow, dueFollows, fillFollow, finishFollow, inSendingHours } from "@/lib/crm/auto-follow";
+import { AUTO_FOLLOW_DEFAULT, claimFollow, dueFollows, fillFollow, finishFollow, hasVisited, inSendingHours, VISITED_FOLLOW_TEXT } from "@/lib/crm/auto-follow";
 
 const toJid = (phone: string) => {
   let d = phone.replace(/\D/g, "");
@@ -50,7 +50,7 @@ export function AutoFollowDispatcher() {
           if (!(await claimFollow(it, d.uid))) continue;
           try {
             // The message carries the name of the client's employee, and goes from that employee's number when linked.
-            await waApi("/api/send", { source: src.id, jid, text: fillFollow(cfg.text, d, c, title, c.assignee || d.uid) });
+            await waApi("/api/send", { source: src.id, jid, text: fillFollow(it.kind === "offer" && hasVisited(d, c, it.p.propertyId, it.p.propertyTitle) ? VISITED_FOLLOW_TEXT : cfg.text, d, c, title, c.assignee || d.uid) });
           } catch {
             await claimFollow(it, d.uid, true).catch(() => {});
             continue;
