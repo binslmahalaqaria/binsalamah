@@ -131,8 +131,11 @@ export function SendZipToClient({ p, onClose, client, reqId, onSent }: { p: Prop
       if (i < recipients.length - 1) await sleep(2000); // a short gap between people, like a person would
     }
     setBusy(null);
-    setDone(results);
     const n = results.filter((x) => x.ok).length;
+    // From a request's or a property's matching list (a fixed client): after a successful send go straight back to the
+    // list so the next client can be sent to (owner 2026-12-15), instead of stopping on this result panel.
+    if (client && n === results.length) { toast("✓ أُرسل إلى " + results[0].name); onClose(); return; }
+    setDone(results);
     toast(n === results.length ? "أُرسل إلى " + n + (n === 1 ? " عميل" : " عملاء") : "أُرسل إلى " + n + " من " + results.length + " — راجع القائمة");
   }
 

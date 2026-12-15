@@ -214,3 +214,7 @@ Needs `firestore.rules` and `storage.rules` published first. Security rules are 
 - Staff only: the route answers 401/403 without a signed-in active employee.
 - The chat's phone number is read: on the requests page a known number opens that client, an unknown one opens a new-client form with number and name; on a client file a different number asks first. A zone only («شمال الرياض») opens with the zone selected and the employee picks districts.
 - WhatsApp inbox: «✨ اقرأ الطلب من المحادثة» on a chat with a client message opens the form pre-filled (number and name from the chat, source واتساب); a chat with only our messages says there is nothing from the client. A known number opens that client's request.
+
+## Sending from the matching lists (2026-12-15)
+- Open «عملاء يناسبهم» on a property, press «📤 إرسال للعميل»: after a successful send the list is back at once, no visit window opens, the row shows the sent mark.
+- A failed send keeps the result panel. «من جوالي» records the send and opens no visit window. Same in «العقارات المناسبة» of a request.

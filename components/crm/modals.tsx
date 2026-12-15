@@ -591,7 +591,7 @@ function TransferModal({ reqId }: { reqId: string }) {
 
 /* ---------- matching ---------- */
 function ReqMatchesModal({ reqId }: { reqId: string }) {
-  const { data, closeModal, toast, openModal } = useCrm();
+  const { data, closeModal, toast } = useCrm();
   const [sendP, setSendP] = useState<Property | null>(null);
   const r = data.requests.find((x) => x.id === reqId);
   if (!r) return null;
@@ -616,7 +616,7 @@ function ReqMatchesModal({ reqId }: { reqId: string }) {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {c?.phone && <button type="button" className="crm-btn sm wa" onClick={() => { if (okToResend(data, c?.id, [{ pid: p.id }])) setSendP(p); }}>📤 إرسال للعميل</button>}
-                  {wa && <a className="crm-btn sm" href={wa} target="_blank" rel="noopener" title="يفتح واتساب جوالك بالرسالة" onClick={(e) => { if (!okToResend(data, c?.id, [{ pid: p.id }])) { e.preventDefault(); return; } reqSent(data, r.id, p.id).then(() => { toast("تم التسجيل: إرسال " + p.title + " — حدّد موعد الزيارة"); openModal({ kind: "visit", reqId: r.id, propertyId: p.id }); }); }}>من جوالي</a>}
+                  {wa && <a className="crm-btn sm" href={wa} target="_blank" rel="noopener" title="يفتح واتساب جوالك بالرسالة" onClick={(e) => { if (!okToResend(data, c?.id, [{ pid: p.id }])) { e.preventDefault(); return; } reqSent(data, r.id, p.id).then(() => { toast("تم التسجيل: إرسال " + p.title); }); }}>من جوالي</a>}
                 </div>
               </div>
             );
@@ -625,7 +625,7 @@ function ReqMatchesModal({ reqId }: { reqId: string }) {
       ) : (
         <div className="crm-empty">لا يوجد عقار متاح يطابق هذا الطلب حالياً.</div>
       )}
-      {sendP && c && <SendZipToClient p={sendP} client={c} reqId={r.id} onClose={() => setSendP(null)} onSent={() => openModal({ kind: "visit", reqId: r.id, propertyId: sendP.id })} />}
+      {sendP && c && <SendZipToClient p={sendP} client={c} reqId={r.id} onClose={() => setSendP(null)} />}
     </ModalFrame>
   );
 }
@@ -657,7 +657,7 @@ function PropReqsModal({ propId }: { propId: string }) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <SentMarks c={c} p={p} />
                   {c?.phone && <button type="button" className="crm-btn sm wa" onClick={() => { if (okToResend(data, c.id, [{ pid: p.id }])) setSendTo({ c, reqId: r.id }); }}>📤 إرسال للعميل</button>}
-                  {wa && <a className="crm-btn sm" href={wa} target="_blank" rel="noopener" title="يفتح واتساب جوالك بالرسالة" onClick={(e) => { if (!okToResend(data, c?.id, [{ pid: p.id }])) { e.preventDefault(); return; } reqSent(data, r.id, p.id).then(() => { toast("تم التسجيل: إرسال " + p.title + " — حدّد موعد الزيارة"); openModal({ kind: "visit", reqId: r.id, propertyId: p.id }); }); }}>من جوالي</a>}
+                  {wa && <a className="crm-btn sm" href={wa} target="_blank" rel="noopener" title="يفتح واتساب جوالك بالرسالة" onClick={(e) => { if (!okToResend(data, c?.id, [{ pid: p.id }])) { e.preventDefault(); return; } reqSent(data, r.id, p.id).then(() => { toast("تم التسجيل: إرسال " + p.title); }); }}>من جوالي</a>}
                 </div>
               </div>
             );
@@ -666,7 +666,7 @@ function PropReqsModal({ propId }: { propId: string }) {
       ) : (
         <div className="crm-empty">لا توجد طلبات مفتوحة تناسب هذا العقار.</div>
       )}
-      {sendTo && <SendZipToClient p={p} client={sendTo.c} reqId={sendTo.reqId} onClose={() => setSendTo(null)} onSent={() => openModal({ kind: "visit", reqId: sendTo.reqId, propertyId: p.id })} />}
+      {sendTo && <SendZipToClient p={p} client={sendTo.c} reqId={sendTo.reqId} onClose={() => setSendTo(null)} />}
     </ModalFrame>
   );
 }
