@@ -6,6 +6,7 @@
 
 | Date | Phase | Item Tested | Result | Notes | Tester |
 |---|---|---|---|---|---|
+| 2026-12-08 | Departments (sales / rental), phase 1 | Helpers + type check | Pass (partial) | `npx tsx scripts/test-dept.ts`: 38/38 (helpers, plus the store's own filter `scopeByDept` on a six-person company: sales employee, rent employee, rent manager, old manager without dept, owner with and without the switch, a «both» employee; clients, properties, requests, proposals, viewings, tasks and the staff list; the switch cannot widen a one-department user). `npx tsc --noEmit` clean; eslint 0 errors on the touched files. Dev server compiles and `/ar/admin` redirects a signed-out visitor to the login page with no console errors. **Not tested:** any signed-in screen (needs the live Firebase and a login the owner types; no emulator here), the department switch and `/admin/staff` in a browser, saving a record with `deal`, Firestore rules (none changed, so nothing is enforced at the database yet). Checklist in TESTING.md «Departments» is all open | Claude |
 | 2026-12-06 | «متابعات اليوم» follow-up board | Logic + saving on sample data; local demo UI | Pass (partial) | `npx tsx scripts/test-followups.ts`: 16/16 (one card per action; linked task folded, unlinked not; two actions for one client; same phone not merged; order; needs-next-step; employee vs manager scope; book viewing; parallel double save → once; failed commit → nothing written, retry once; defer; unsuitable offer → «جاري البحث»; alternative on an existing request; interest → request with its reference, twice → one request; stop with reason; stop refused with deposit; past date refused). Demo `/ar/follow-demo`: triple click on book → 1 save; failed save → error shown, card kept, 0 writes, retry saved once; «ما ناسبه» opens the prefilled request form with nothing saved; 375 px no overflow. tsc + eslint clean. **Not tested:** real Firestore transactions and rules (no emulator, no credentials; live data not touched), the request form save path in a browser, the real home page signed in | Claude |
 | 2026-12-02 | Partner platform demo | Gateway + three dashboards (local, mock data) | Pass (partial) | `tsc` clean; gateway renders; marketer (أحمد) home shows the 🔔 updates; developer confirming a reservation showed as a new update on the marketer side. Admin dashboard not clicked through. Demo folder `partner-demo` must be deleted before any deploy | Claude |
 | 2026-12-02 | Partner platform | Type check, lint, signed-out route | Pass (partial) | `npx tsc --noEmit` clean; eslint on the new files: 0 errors (3 warnings, same kind as elsewhere); `/ar/partner` loads and redirects a signed-out visitor to `/ar/admin/login` with no console errors. **Not tested:** every signed-in flow and every Security Rule — no Firebase CLI or Java here for the emulator, and the new rules are not published. Checklist in TESTING.md «Partner platform» is all open | Claude |
@@ -66,5 +67,10 @@ Row template to copy:
 | YYYY-MM-DD | Phase 0/1/2/3 | short description of what was tested | Pass / Fail / Blocked | details, bug link, or reason | who ran it |
 -->
 
+- 2026-12-10 — per-client stop of automatic messages: tsc passed, scripts/test-followups.ts 16/16 passed. UI not click-tested; not deployed.
+
 ## 2026-12-13 - message after a recorded visit
-- tsc, eslint on the changed files, scripts/test-followups.ts (16 pass), one-off check of the message functions on made-up data: pass. Not click-tested in a browser.
+- tsc, eslint on the changed files, scripts/test-followups.ts (16 pass), one-off check of the message functions on made-up data: pass. Not click-tested in a browser; not deployed.
+
+## 2026-12-15 - request from a chat screenshot
+- tsc and eslint on the new files: pass. Reading from a real image: not tested (no local API key); test on the live site after deploy. Not deployed.

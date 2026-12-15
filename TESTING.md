@@ -70,6 +70,19 @@
 - [x] i18n: CRM language switcher toggles interface labels between Arabic/English without affecting stored offer content — carried over from Phase 0's language-switcher fix, re-confirmed working throughout Phase 2's new pages
 - [x] i18n: offer create/edit form shows both Arabic and English inputs for every bilingual field; attempting to publish with a missing required English field is blocked with a clear validation message — verified via `canPublishOffer()` logic and live use (English fields were filled before publishing in the live test, but the blocking check itself was exercised by the zod/canPublishOffer code path)
 
+## Departments — sales / rental (2026-12-08, phase 1)
+- [x] `npx tsx scripts/test-dept.ts` passes (helpers: missing deal = sale, owner always both, old manager = sales)
+- [ ] Owner: department switch shows الكل / البيع / الإيجار; each page, count and picker follows it
+- [ ] Rent employee: sees only rental clients, requests, properties, proposals, viewings, tasks and rent colleagues; no sales record anywhere (lists, counts, search, client picker, assistant)
+- [ ] Sales employee: the mirror image — no rental record anywhere
+- [ ] Rent manager: sees and assigns only the rent team; cannot pick a sales employee in any filter or transfer list; a sales manager never sees the rent team
+- [ ] «Both» employee: gets the switch and sees both
+- [ ] Creating a client / request / property / proposal / viewing / imported contact under each department stamps the right `deal`; with الكل selected it stamps sale
+- [ ] Old records (no `deal`) still show as sales and nothing disappeared for existing staff
+- [ ] `/admin/staff`: department select saves; new staff form saves the department; the owner row shows «كل الأقسام»
+- [ ] Preview «الدخول كموظف» shows exactly that employee's department
+- [ ] Firestore rules enforce the separation (phase 2, not done): a rent employee's query for sales data is refused
+
 ## Phase 3 — WhatsApp Business API Integration (future, not scheduled)
 - [ ] Incoming WhatsApp message correctly creates a new `leads` doc with `source = whatsapp`
 - [ ] Webhook signature/verification works correctly and rejects unverified requests
@@ -155,6 +168,49 @@
 - [ ] Editing a unit's bathrooms in the CRM updates the linked listing's unit; editing it in the website offer form updates the CRM unit; an empty CRM value does not wipe the listing's value.
 - [ ] A project saved before this change (no per-unit values) behaves as before.
 
+## Partner platform — marketers and developers (2026-12-02)
+
+Needs `firestore.rules` and `storage.rules` published first. Security rules are tested with real accounts (a developer, two marketers, a manager, a `sales` employee), never only through the UI.
+
+**Accounts and login**
+- [ ] Manager creates a marketer (FAL number required) and a developer from `/admin/partners` → الحسابات; their own session is untouched.
+- [ ] Login with a partner account lands on `/ar/partner`; a staff account lands on `/ar/admin`; a signed-out visit to `/ar/partner` goes to the login. A frozen partner sees «حسابك موقوف».
+- [ ] A partner cannot open any `/admin` screen's data: reading `clients`, `requests`, `leads`, `staff`, `properties`, `partners` (others) from that session is refused.
+
+**Developer**
+- [ ] Adds a property with photos and a PDF → it appears as «بانتظار الاعتماد» and is invisible to marketers.
+- [ ] Cannot set `status: approved` or `marketerRatePct` (forged write refused); editing an approved property sends it back to «بانتظار الاعتماد».
+- [ ] Sees only his own properties; another developer's property id is refused.
+- [ ] Sees a registration only from «طلب حجز» onward; can confirm (`reserved`), mark `contract`, or reject it; cannot set `paid`.
+- [ ] Uploads only under `partner/<his uid>/` (another uid's folder refused; non-image/non-PDF and >15 MB refused).
+
+**Team**
+- [ ] Approving needs both rates (marketer ≤ company); rejecting stores the reason shown to the developer.
+- [ ] The company rate is readable only by staff (a marketer/developer read of `pprops/<id>/private/terms` is refused).
+- [ ] Recording a paid sale computes both commissions from the rates; «تسجيل صرف عمولة المسوّق» flips due ↔ paid.
+
+**Marketer**
+- [ ] Sees only approved properties; no developer name/contact anywhere in the page, message, photos or file the team approved.
+- [ ] Registers a client on a property → WhatsApp opens with the message; the registration shows under «عملائي على هذا العقار» with its 30-day window.
+- [ ] Registering the same number on the same property again (same marketer, or a second marketer) is refused with the same generic message and never says who holds it.
+- [ ] Registering a number that is already a CRM client (`phones/<n>`) is refused the same way.
+- [ ] After the window expires, a registration that never reached a reservation can be taken again; one in `reserved`/`contract`/`paid` cannot.
+- [ ] Reads only his own registrations; can set `interested`, `reserve_req`, `lost`; cannot set `reserved`, `contract`, `paid` or edit commission fields.
+- [ ] «عملائي وعمولاتي» shows due vs paid commission after the team records the sale.
+
+## Stop automatic messages per client (2026-12-10)
+- [ ] Client file shows the switch only while automatic follow-up is on.
+- [ ] After stopping: no message is sent for waiting or new offers/interests; rows say the reason.
+- [ ] Switching it back on restores the waiting items.
+
 ## Message after a recorded visit (2026-12-13)
 - Record a visit result on an offer, then open its WhatsApp button: the text asks for the impression, not for a visit appointment.
 - Same for an interest row and its follow-up card. A booked but not yet recorded visit keeps the old text.
+
+## Request from a chat screenshot (2026-12-15)
+- Open a client file, press «📷 طلب من صورة» (or Ctrl+V a screenshot): the request form opens pre-filled with type, district, budget, rooms; nothing is saved until Save.
+- A screenshot with no clear request: a message says so and no form opens. A non-image file is refused.
+- Monthly rent in the chat comes back yearly with a note in the message. An unreadable or oversized image shows an error, not a form.
+- Staff only: the route answers 401/403 without a signed-in active employee.
+- The chat's phone number is read: on the requests page a known number opens that client, an unknown one opens a new-client form with number and name; on a client file a different number asks first. A zone only («شمال الرياض») opens with the zone selected and the employee picks districts.
+- WhatsApp inbox: «✨ اقرأ الطلب من المحادثة» on a chat with a client message opens the form pre-filled (number and name from the chat, source واتساب); a chat with only our messages says there is nothing from the client. A known number opens that client's request.

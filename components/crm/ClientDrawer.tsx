@@ -16,6 +16,7 @@ import { TaskRow } from "./TaskRow";
 import { ProposalRow, ViewingRow } from "./Journey";
 import { InterestRow } from "./Interests";
 import { ClientAutoFollow } from "./AutoFollowTag";
+import { ChatImageRequest } from "./ChatImageRequest";
 
 export function ClientDrawer() {
   const { data, drawer, closeClient, openModal, toast } = useCrm();
@@ -131,7 +132,10 @@ export function ClientDrawer() {
           <section className="crm-card grid gap-2.5 p-3.5">
             <div className="flex items-center justify-between">
               <h3 className="text-[14.5px]">طلبات العميل</h3>
-              <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "request", preset: { clientId: c.id, assignee: c.assignee || data.uid } })}>+ طلب جديد</button>
+              <div className="flex items-center gap-1.5">
+                <ChatImageRequest client={c} />
+                <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "request", preset: { clientId: c.id, assignee: c.assignee || data.uid } })}>+ طلب جديد</button>
+              </div>
             </div>
             {reqs.length ? (
               reqs.map((r) => {

@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { useCrm } from "@/lib/crm/store";
 import { can, matchesForReq, members, nameOf, OPEN_REQ, propPrice, reqsOf, visibleClients, wantLine } from "@/lib/crm/logic";
 import { auth } from "@/lib/firebase";
+import { ChatTextRequest } from "@/components/crm/ChatImageRequest";
 import type { Client } from "@/lib/crm/types";
 import { normPhone, nowStamp, waLink } from "@/lib/crm/util";
 import { createClient, isBadPhone, isPhoneTaken, PHONE_TAKEN } from "@/lib/crm/actions";
@@ -569,6 +570,7 @@ function WhatsAppInbox() {
                   {curClient ? (
                     <>
                       <button type="button" className="crm-btn sm primary" onClick={() => openModal({ kind: "request", preset: { clientId: curClient.id } })}>إضافة طلب</button>
+                      <ChatTextRequest messages={msgs} client={curClient} />
                       {/* Client 2026-11-15; 2026-12-03: with an open request it is refused and the sent-offers form opens. */}
                       <button type="button" className="crm-btn sm" onClick={() => { const r = data.requests.find((x) => x.clientId === curClient.id && OPEN_REQ(x)); if (r) { toast("لديه طلب قائم — سجّله في العروض المرسلة"); return openModal({ kind: "offersSent", reqId: r.id }); } openModal({ kind: "interest", clientId: curClient.id }); }}>إضافة اهتمام</button>
                       <button type="button" className="crm-btn sm" onClick={() => openModal({ kind: "update", clientId: curClient.id })}>تسجيل الإجراء التالي</button>
@@ -594,6 +596,8 @@ function WhatsAppInbox() {
                       }}>
                       📥 إضافة رقم
                     </button>
+                    <ChatTextRequest messages={msgs} phone={cur.phone ? localPhone(cur.phone) : null} name={cur.name || null}
+                      assignee={curSrc?.defaultAssignee || curSrc?.ownerUid || null} source={data.sources.includes("واتساب") ? "واتساب" : null} />
                     <button type="button" className="crm-btn sm primary"
                       onClick={() => openModal({ kind: "request", preset: {
                         source: data.sources.includes("واتساب") ? "واتساب" : null, _newName: cur.name || "", _newPhone: localPhone(cur.phone),

@@ -15,6 +15,7 @@ import { DistrictPicker, Empty, Field, Kebab, MultiCheck, PageHeader } from "@/c
 import { SentBadge } from "@/components/crm/SentBadge";
 import { RequestTabs } from "@/components/crm/PageTabs";
 import { changeStage, reqMenu } from "@/components/crm/bits";
+import { ChatImageRequest } from "@/components/crm/ChatImageRequest";
 
 export default function RequestsPage() {
   const { data, loaded, openModal, openClient, toast } = useCrm();
@@ -160,7 +161,7 @@ export default function RequestsPage() {
     <>
       <RequestTabs />
       <PageHeader eyebrow="المبيعات" title="الطلبات" sub="جميع طلبات العملاء ومراحلها. «فلترة» تختار فيها أكثر من نوع وحي وميزانية، و«تصدير Excel» يصدّر اللي ظاهر قدامك."
-        action={<button type="button" className="crm-btn primary" onClick={() => openModal({ kind: "request" })}>+ طلب جديد</button>} />
+        action={<span className="flex items-center gap-1.5"><ChatImageRequest /><button type="button" className="crm-btn primary" onClick={() => openModal({ kind: "request" })}>+ طلب جديد</button></span>} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="crm-input min-w-[200px] flex-1" placeholder="ابحث باسم العميل أو الجوال أو الحي أو رقم الطلب" value={q} onChange={(e) => setQ(e.target.value)} />
